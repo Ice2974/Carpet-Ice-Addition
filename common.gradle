@@ -1,7 +1,7 @@
 // common.gradle —— 全部平台共用的构建逻辑与统一构建入口
 // settings.gradle 将各平台项目的 buildFileName 直接指向本文件；脚本顶部按 per-version
 // gradle.properties 的 loom_plugin 完整值动态应用对应 Loom 插件（根 build.gradle 以 apply false
-// 声明坐标，settings.gradle 限定语法扫描器与平台 loom_plugin 使用集合双向全等防漂移）。
+// 声明坐标，settings.gradle 通过运行期结构化防漂移校验保证其与平台 loom_plugin 使用集合双向全等）。
 // 平台差异全部由 versions/<版本>/gradle.properties 数据驱动（目录名 = 实际 MC 版本号）：
 //   必需键：minecraft_version / release_minecraft_range / minecraft_dependency / loader_version /
 //           fabric_version / fabric_dependency / carpet_version / carpet_dependency / carpet_repo /

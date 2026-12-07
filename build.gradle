@@ -5,8 +5,8 @@ plugins {
     id 'com.replaymod.preprocess' version "${preprocess_version}"
 
     // 两个 loom 插件只在各版本平台项目内经 common.gradle 按 per-version loom_plugin 动态应用
-    // （根项目本身不应用 loom）。必须以 apply false + 单引号字面版本声明：settings.gradle 的
-    // loom 坐标防漂移扫描器按整行字面形态校验（GString / 双引号版本会被拒绝）。
+    // （根项目本身不应用 loom）。此处必须保持 apply false，settings.gradle 会通过运行期结构化
+    // 防漂移校验（buildscript classpath、resolutionResult 与阶段隔离 eachPlugin）核对其坐标与平台完全一致。
     id 'net.fabricmc.fabric-loom-remap' version '1.15.1' apply false
     id 'net.fabricmc.fabric-loom' version '1.15.1' apply false
 }
