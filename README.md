@@ -35,13 +35,14 @@
 
 本项目部分功能的设计参考了以下第三方 Carpet 拓展；对应功能均为本项目独立实现，未使用其源码。所列上游许可证为对应项目自身的信息，不适用于本项目的独立实现：
 
+- **Fabric Carpet**（MIT）：`drownedSpawningInOceanRuins`
 - **Carpet-Fixes**（MIT）：`recordWorldEventFix`
 - **Carpet-TCTC-Addition**（LGPL-3.0）：`botTabListNamePrefix`、`botTabListNameSuffix`、`disableIllegalTextCharacterCheck`
 - **DoormatCarpetExtension**（LGPL-3.0）：`disablePlayerAttackingTamedMobs`
 - **carpet-redcraft-addons**（AGPL-3.0）：`itemFrameInvisible`、`itemFrameFixed`
 - **Carpet Sky Additions**（MIT）：`renewableRawIron`
 
-构建架构参考与构建期工具致谢：Fallen-Breath/fabric-mod-template、Carpet TIS Addition、Carpet AMS Addition、Fallen-Breath/preprocessor。
+构建架构参考与构建期工具致谢：Fallen-Breath/fabric-mod-template、Carpet TIS Addition、Carpet AMS Addition、liuyuexiaoyu1/preprocessor（派生自 Fallen-Breath/preprocessor）。
 
 详见：
 

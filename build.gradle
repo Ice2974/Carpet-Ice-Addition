@@ -300,7 +300,7 @@ def verifyMixinConfigs = tasks.register('verifyMixinConfigs') {
                     ? fileTree(resourceDir) { include '**/*.mixins.json' }.files
                     : []
             assert handwritten.isEmpty():
-                    "tracked/source-tree *.mixins.json is forbidden after Phase 11 (${resourceDir}): ${handwritten.sort()}"
+                    "Handwritten *.mixins.json files are forbidden in runtime resource directory ${resourceDir}: ${handwritten.sort()}"
         }
 
         def readZipEntryBytes = { File jarFile, String entryName ->

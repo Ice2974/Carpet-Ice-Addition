@@ -9,7 +9,7 @@ The license of Carpet Ice Addition's own code is described in [LICENSE](LICENSE)
 ### liuyuexiaoyu1/preprocessor
 
 - Related build-time dependency: multi-version source preprocessing
-- Upstream project liuyuexiaoyu1/preprocessor, a fork of Fallen-Breath/preprocessor (itself a fork of ReplayMod/preprocess), https://github.com/liuyuexiaoyu1/preprocessor
+- Upstream project liuyuexiaoyu1/preprocessor, a fork of Fallen-Breath/preprocessor (itself a fork of ReplayMod/preprocessor), https://github.com/liuyuexiaoyu1/preprocessor
 - Consumed via JitPack (`com.github.liuyuexiaoyu1:preprocessor`, pinned to full commit `3c9230a9a0bec52b74dc6c10d03b7ad09b22498c`, branch `dev`) as a Gradle build plugin
 - Original project license: GPL-3.0-or-later
 - Notes Build-time only Gradle plugin that preprocesses the root source tree per Minecraft version (`//#if MC` macros, version graph with mapping edges, unobfuscated 26.x support). It is not compiled into, linked with, or distributed in any release artifact. Its license belongs to the tool itself and does not relicense Carpet Ice Addition's own code. The plugin transitively consumes `com.github.liuyuexiaoyu1:remap` (JitPack ref `1d797e8`, short commit hash chosen upstream) plus `net.fabricmc:mapping-io` and `org.ow2.asm:asm` at build time; these are likewise build-time only.
@@ -19,7 +19,7 @@ The license of Carpet Ice Addition's own code is described in [LICENSE](LICENSE)
 - Related architecture provenance: multi-version preprocess build architecture
 - Upstream project Fallen-Breath/fabric-mod-template, https://github.com/Fallen-Breath/fabric-mod-template
 - Original project license: LGPL-3.0 (applies to the template itself)
-- Notes The multi-version source architecture used by this project (root source tree + per-version overrides + preprocess version graph) is modeled after the architecture family introduced by fabric-mod-template, which is also the base of Carpet TIS Addition and Carpet AMS Addition. The current build implementation (settings.json-driven platform registry, unified per-version data-driven common build script with dynamic Loom plugin application, mixin config generation, resource collision invariants) was constructed for Carpet Ice Addition's own 12-platform structure with substantial modifications, and no template files are shipped in this repository. The template's license does not apply to Carpet Ice Addition's source code or release artifacts.
+- Notes The multi-version source architecture used by this project (root source tree + per-version overrides + preprocess version graph) is modeled after the architecture family introduced by fabric-mod-template, which is also the base of Carpet TIS Addition and Carpet AMS Addition. The current build implementation (settings.json-driven platform registry, unified per-version data-driven common build script with dynamic Loom plugin application, mixin config generation, resource collision invariants) was constructed for Carpet Ice Addition's own platform structure with substantial modifications, and no template files are shipped in this repository. The template's license does not apply to Carpet Ice Addition's source code or release artifacts.
 
 ## Inspirations and Acknowledgements
 
@@ -70,14 +70,14 @@ The following projects inspired feature designs, rule behaviors, or architecture
 
 ### Carpet TIS Addition
 
-- Related architecture inspiration: multi-version preprocess source architecture (Phase 5)
+- Related architecture inspiration: multi-version preprocess source architecture
 - Upstream project Carpet TIS Addition, https://github.com/TISUnion/Carpet-TIS-Addition
 - Original project license: LGPL-3.0
-- Notes The multi-version source architecture of this project is modeled after Carpet TIS Addition. The Carpet Ice Addition build implementation was written independently for its own 12-platform structure.
+- Notes The multi-version source architecture of this project is modeled after Carpet TIS Addition. The Carpet Ice Addition build implementation was written independently for its own platform structure.
 
 ### Carpet AMS Addition
 
-- Related architecture inspiration: concrete reference during Phase 5 planning
+- Related architecture reference: multi-version preprocess source architecture
 - Upstream project Carpet AMS Addition, https://github.com/Minecraft-AMS/Carpet-AMS-Addition
 - Original project license: LGPL-3.0
-- Notes Carpet AMS Addition (same architecture family) was used as a concrete architecture reference during Phase 5 planning. The Carpet Ice Addition build implementation was written independently for its own platform structure.
+- Notes Carpet AMS Addition, which follows the same architecture family, served as a concrete reference when planning the migration to the multi-version preprocess source architecture. The Carpet Ice Addition build implementation was written independently for its own platform structure.

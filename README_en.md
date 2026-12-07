@@ -39,13 +39,14 @@ Except for third-party components explicitly noted otherwise, the code of Carpet
 
 Feature designs of some rules were inspired by the following third-party Carpet extensions. The corresponding implementations were written independently for this project and do not incorporate source code from those projects. Upstream licenses are recorded as information about those projects and do not apply to this project's independent implementations:
 
+- **Fabric Carpet** (MIT): `drownedSpawningInOceanRuins`
 - **Carpet-Fixes** (MIT): `recordWorldEventFix`
 - **Carpet-TCTC-Addition** (LGPL-3.0): `botTabListNamePrefix`, `botTabListNameSuffix`, `disableIllegalTextCharacterCheck`
 - **DoormatCarpetExtension** (LGPL-3.0): `disablePlayerAttackingTamedMobs`
 - **carpet-redcraft-addons** (AGPL-3.0): `itemFrameInvisible`, `itemFrameFixed`
 - **Carpet Sky Additions** (MIT): `renewableRawIron`
 
-Build architecture references and build-time tooling acknowledgements: Fallen-Breath/fabric-mod-template, Carpet TIS Addition, Carpet AMS Addition, and Fallen-Breath/preprocessor.
+Build architecture references and build-time tooling acknowledgements: Fallen-Breath/fabric-mod-template, Carpet TIS Addition, Carpet AMS Addition, and liuyuexiaoyu1/preprocessor (a fork of Fallen-Breath/preprocessor).
 
 See:
 

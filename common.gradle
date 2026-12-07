@@ -205,7 +205,7 @@ afterEvaluate {
                 ? project.fileTree(resourceDir) { include '**/*.mixins.json' }.files
                 : []
         assert handwrittenConfigs.isEmpty():
-                "Phase 11 Mixin resource ownership violation in ${resourceDir}: " +
+                "Handwritten *.mixins.json files are forbidden in runtime resource directory ${resourceDir}: " +
                 handwrittenConfigs.collect { resourceDir.toPath().relativize(it.toPath()).toString().replace('\\', '/') }.sort()
     }
 }
