@@ -8,9 +8,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(StringUtil.class)
-public abstract class DisableIllegalTextCharacterCheckMixin {
+public abstract class DisableIllegalTextCharacterCheckCharMixin {
 
-    @Inject(method = "isAllowedChatCharacter(C)Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isAllowedChatCharacter" + "(C)Z", at = @At("HEAD"), cancellable = true)
     private static void carpetIceAddition$disableIllegalTextCharacterCheck(
             char character,
             CallbackInfoReturnable<Boolean> cir

@@ -3,20 +3,18 @@ package com.ice2974.carpeticeaddition.mixins;
 import com.ice2974.carpeticeaddition.rules.ItemFrameInteractionHelper;
 import com.ice2974.carpeticeaddition.rules.ItemFrameInteractionHelper.FrameCustomizationAction;
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -26,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ItemFrame.class)
-public abstract class ItemFrameMixin {
+public abstract class ItemFrameLegacyDamageMixin {
     @Unique private boolean carpetIceAddition$invisibleFramePaid;
     @Unique private boolean carpetIceAddition$fixedFramePaid;
     @Unique private boolean carpetIceAddition$invisibleFrameRefunded;
@@ -40,7 +38,7 @@ public abstract class ItemFrameMixin {
     public abstract ItemStack getItem();
 
     @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
-    private void carpetIceAddition$handleCustomizationTool(Player player, InteractionHand hand, Vec3 hitPos, CallbackInfoReturnable<InteractionResult> cir) {
+    private void carpetIceAddition$handleCustomizationTool(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         ItemFrame frame = (ItemFrame) (Object) this;
         ItemStack heldStack = player.getItemInHand(hand);
         FrameCustomizationAction action = ItemFrameInteractionHelper.resolveAction(
@@ -58,7 +56,7 @@ public abstract class ItemFrameMixin {
             return;
         }
 
-        if (frame.level().isClientSide()) {
+        if (frame.getCommandSenderWorld().isClientSide()) {
             cir.setReturnValue(InteractionResult.SUCCESS);
             return;
         }
@@ -70,7 +68,7 @@ public abstract class ItemFrameMixin {
                 frame.setInvisible(true);
                 this.carpetIceAddition$invisibleFrameRefunded = false;
                 this.carpetIceAddition$invisibleFramePaid = carpetIceAddition$consumeSingleItem(heldStack, player);
-                ItemFrameInteractionHelper.logInvisibleApplied(frame.getUUID(), true, player.isCreative(), paidBefore, this.carpetIceAddition$invisibleFramePaid);
+                ItemFrameInteractionHelper.logInvisibleApplied(frame.getUUID(), true, player.hasInfiniteMaterials(), paidBefore, this.carpetIceAddition$invisibleFramePaid);
                 cir.setReturnValue(InteractionResult.SUCCESS);
             }
             case APPLY_FIXED -> {
@@ -78,15 +76,15 @@ public abstract class ItemFrameMixin {
                 this.fixed = true;
                 this.carpetIceAddition$fixedFrameRefunded = false;
                 this.carpetIceAddition$fixedFramePaid = carpetIceAddition$consumeSingleItem(heldStack, player);
-                ItemFrameInteractionHelper.logFixedApplied(frame.getUUID(), true, player.isCreative(), paidBefore, this.carpetIceAddition$fixedFramePaid);
+                ItemFrameInteractionHelper.logFixedApplied(frame.getUUID(), true, player.hasInfiniteMaterials(), paidBefore, this.carpetIceAddition$fixedFramePaid);
                 cir.setReturnValue(InteractionResult.SUCCESS);
             }
             case CLEAR_FIXED -> {
-                boolean creativeMode = player.isCreative();
+                boolean creativeMode = player.hasInfiniteMaterials();
                 boolean refundTriggered = CarpetIceAdditionSettings.itemFrameFixed && !creativeMode && !this.carpetIceAddition$fixedFrameRefunded;
                 ItemFrameInteractionHelper.logFixedClearAttempt(frame.getUUID(), this.fixed, creativeMode, refundTriggered);
                 if (refundTriggered) {
-                    carpetIceAddition$spawnRefundItem((ServerLevel) frame.level(), new ItemStack(Items.GLASS_PANE));
+                    carpetIceAddition$spawnRefundItem((ServerLevel) frame.getCommandSenderWorld(), new ItemStack(Items.GLASS_PANE));
                 }
                 this.carpetIceAddition$fixedFrameRefunded = true;
                 this.carpetIceAddition$fixedFramePaid = false;
@@ -98,26 +96,31 @@ public abstract class ItemFrameMixin {
         }
     }
 
-    @Inject(method = "hurtServer", at = @At("HEAD"))
-    private void carpetIceAddition$captureDamageSource(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "hurt", at = @At("HEAD"))
+    private void carpetIceAddition$captureDamageSource(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         this.carpetIceAddition$currentDamageSource = source;
     }
 
-    @Inject(method = "hurtServer", at = @At("RETURN"))
-    private void carpetIceAddition$clearDamageSource(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "hurt", at = @At("RETURN"))
+    private void carpetIceAddition$clearDamageSource(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         this.carpetIceAddition$currentDamageSource = null;
     }
 
-    @Inject(method = "dropItem", at = @At("HEAD"))
-    private void carpetIceAddition$refundCustomizationMaterials(ServerLevel level, Entity breaker, CallbackInfo ci) {
+    @Inject(method = "dropItem(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"))
+    private void carpetIceAddition$refundCustomizationMaterials(Entity breaker, CallbackInfo ci) {
         ItemFrame frame = (ItemFrame) (Object) this;
+        if (frame.getCommandSenderWorld().isClientSide()) {
+            return;
+        }
+
         boolean creativeDestroyer = carpetIceAddition$isCreativeDestroyer(breaker);
+        ServerLevel world = (ServerLevel) frame.getCommandSenderWorld();
 
         if (CarpetIceAdditionSettings.itemFrameInvisible && frame.isInvisible() && !this.carpetIceAddition$invisibleFrameRefunded) {
             boolean refundTriggered = !creativeDestroyer;
             ItemFrameInteractionHelper.logInvisibleRefundAttempt(frame.getUUID(), true, creativeDestroyer, refundTriggered);
             if (refundTriggered) {
-                carpetIceAddition$spawnRefundItem(level, new ItemStack(Items.PHANTOM_MEMBRANE));
+                carpetIceAddition$spawnRefundItem(world, new ItemStack(Items.PHANTOM_MEMBRANE));
             }
             this.carpetIceAddition$invisibleFrameRefunded = true;
             this.carpetIceAddition$invisibleFramePaid = false;
@@ -127,7 +130,7 @@ public abstract class ItemFrameMixin {
             boolean refundTriggered = !creativeDestroyer;
             ItemFrameInteractionHelper.logFixedRefundAttempt(frame.getUUID(), true, creativeDestroyer, refundTriggered);
             if (refundTriggered) {
-                carpetIceAddition$spawnRefundItem(level, new ItemStack(Items.GLASS_PANE));
+                carpetIceAddition$spawnRefundItem(world, new ItemStack(Items.GLASS_PANE));
             }
             this.carpetIceAddition$fixedFrameRefunded = true;
             this.carpetIceAddition$fixedFramePaid = false;
@@ -135,25 +138,25 @@ public abstract class ItemFrameMixin {
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void carpetIceAddition$writePaidFlags(ValueOutput output, CallbackInfo ci) {
+    private void carpetIceAddition$writePaidFlags(CompoundTag nbt, CallbackInfo ci) {
         // 仅在确有 CIA 付费记录时写入，避免给未使用过该功能的展示框 NBT 引入 0b 键；
         // 读取保持无条件以兼容旧存档，实体 NBT 全量重建会使存量 0b 键在下次保存后消失。
         if (this.carpetIceAddition$invisibleFramePaid) {
-            output.putBoolean(ItemFrameInteractionHelper.INVISIBLE_FRAME_PAID_KEY, true);
+            nbt.putBoolean(ItemFrameInteractionHelper.INVISIBLE_FRAME_PAID_KEY, true);
         }
         if (this.carpetIceAddition$fixedFramePaid) {
-            output.putBoolean(ItemFrameInteractionHelper.FIXED_FRAME_PAID_KEY, true);
+            nbt.putBoolean(ItemFrameInteractionHelper.FIXED_FRAME_PAID_KEY, true);
         }
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void carpetIceAddition$readPaidFlags(ValueInput input, CallbackInfo ci) {
-        this.carpetIceAddition$invisibleFramePaid = input.getBooleanOr(ItemFrameInteractionHelper.INVISIBLE_FRAME_PAID_KEY, false);
-        this.carpetIceAddition$fixedFramePaid = input.getBooleanOr(ItemFrameInteractionHelper.FIXED_FRAME_PAID_KEY, false);
+    private void carpetIceAddition$readPaidFlags(CompoundTag nbt, CallbackInfo ci) {
+        this.carpetIceAddition$invisibleFramePaid = nbt.getBoolean(ItemFrameInteractionHelper.INVISIBLE_FRAME_PAID_KEY);
+        this.carpetIceAddition$fixedFramePaid = nbt.getBoolean(ItemFrameInteractionHelper.FIXED_FRAME_PAID_KEY);
     }
 
     private static boolean carpetIceAddition$consumeSingleItem(ItemStack stack, Player player) {
-        if (player.isCreative()) {
+        if (player.hasInfiniteMaterials()) {
             return false;
         }
         stack.shrink(1);
@@ -165,13 +168,13 @@ public abstract class ItemFrameMixin {
         if (this.carpetIceAddition$currentDamageSource != null && this.carpetIceAddition$currentDamageSource.isCreativePlayer()) {
             return true;
         }
-        return breaker instanceof Player player && player.isCreative();
+        return breaker instanceof Player player && player.hasInfiniteMaterials();
     }
 
     @Unique
-    private void carpetIceAddition$spawnRefundItem(ServerLevel level, ItemStack stack) {
+    private void carpetIceAddition$spawnRefundItem(ServerLevel world, ItemStack stack) {
         ItemFrame frame = (ItemFrame) (Object) this;
-        ItemEntity itemEntity = new ItemEntity(level, frame.getX(), frame.getY(), frame.getZ(), stack);
-        level.addFreshEntity(itemEntity);
+        ItemEntity itemEntity = new ItemEntity(world, frame.getX(), frame.getY(), frame.getZ(), stack);
+        world.addFreshEntity(itemEntity);
     }
 }

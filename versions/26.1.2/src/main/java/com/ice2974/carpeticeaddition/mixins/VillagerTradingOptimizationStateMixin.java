@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Unique;
  * 这里只提供优化目标判定、烘焙状态与原版 refreshBrain 触发。
  */
 @Mixin(Villager.class)
-public abstract class VillagerTradingOptimizationMixin implements VillagerTradingOptimizationAccess {
+public abstract class VillagerTradingOptimizationStateMixin implements VillagerTradingOptimizationAccess {
 
     @Unique
     private boolean carpetIceAddition$tradingOptimizationBaked;

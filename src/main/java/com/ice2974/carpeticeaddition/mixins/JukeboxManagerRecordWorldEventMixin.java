@@ -1,3 +1,4 @@
+//#if MC>=12105
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -61,3 +62,4 @@ public abstract class JukeboxManagerRecordWorldEventMixin {
         }
     }
 }
+//#endif

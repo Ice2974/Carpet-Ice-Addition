@@ -1,4 +1,4 @@
-//#if MC<260000
+//#if MC>=12105 && MC<260000
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.google.common.collect.ImmutableList;

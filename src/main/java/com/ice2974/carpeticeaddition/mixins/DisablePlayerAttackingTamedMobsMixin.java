@@ -1,3 +1,4 @@
+//#if MC>=12105
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.CarpetIceAdditionMod;
@@ -75,3 +76,4 @@ public abstract class DisablePlayerAttackingTamedMobsMixin {
         return null;
     }
 }
+//#endif

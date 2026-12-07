@@ -9,23 +9,21 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.UUID;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 
-@Mixin(LivingEntity.class)
-public abstract class DisablePlayerAttackingTamedMobsMixin {
+@Mixin(Entity.class)
+public abstract class DisablePlayerAttackingTamedMobsEntityMixin {
 
     @Inject(
-            method = "isInvulnerableTo(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;)Z",
+            method = "isInvulnerableTo(Lnet/minecraft/world/damagesource/DamageSource;)Z",
             at = @At("HEAD"),
             cancellable = true
     )
     private void carpetIceAddition$disablePlayerAttackingTamedMobs(
-            ServerLevel world,
             DamageSource damageSource,
             CallbackInfoReturnable<Boolean> cir
     ) {
@@ -38,12 +36,12 @@ public abstract class DisablePlayerAttackingTamedMobsMixin {
                 return;
             }
 
-            LivingEntity target = (LivingEntity) (Object) this;
+            Entity target = (Entity) (Object) this;
             if (!this.carpetIceAddition$isTamedTarget(target)) {
                 return;
             }
 
-            if (!LegacyPvpRuleHelper.isPvpEnabled(world.getServer()) || this.carpetIceAddition$isOwnedByAttacker(target, attacker)) {
+            if (!LegacyPvpRuleHelper.isPvpEnabled(target.getServer()) || this.carpetIceAddition$isOwnedByAttacker(target, attacker)) {
                 cir.setReturnValue(true);
             }
         } catch (Throwable throwable) {
@@ -51,19 +49,19 @@ public abstract class DisablePlayerAttackingTamedMobsMixin {
         }
     }
 
-    private boolean carpetIceAddition$isTamedTarget(LivingEntity target) {
+    private boolean carpetIceAddition$isTamedTarget(Entity target) {
         if (target instanceof TamableAnimal tameableEntity) {
             return tameableEntity.isTame();
         }
         return target instanceof AbstractHorse horseEntity && horseEntity.isTamed();
     }
 
-    private boolean carpetIceAddition$isOwnedByAttacker(LivingEntity target, Player attacker) {
+    private boolean carpetIceAddition$isOwnedByAttacker(Entity target, Player attacker) {
         UUID ownerUuid = this.carpetIceAddition$getOwnerUuid(target);
         return ownerUuid != null && ownerUuid.equals(attacker.getUUID());
     }
 
-    private UUID carpetIceAddition$getOwnerUuid(LivingEntity target) {
+    private UUID carpetIceAddition$getOwnerUuid(Entity target) {
         if (target instanceof TamableAnimal tameableEntity) {
             return tameableEntity.getOwnerUUID();
         }
