@@ -12,8 +12,9 @@ import java.util.function.Function;
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerGamePacketListenerImplDisableIllegalTextCharacterCheckMixin {
 
+    // A constant expression preserves the full selector during preprocessing.
     @ModifyArg(
-            method = "handleSignUpdate(Lnet/minecraft/network/protocol/game/ServerboundSignUpdatePacket;)V",
+            method = "handleSignUpdate(" + "Lnet/minecraft/network/protocol/game/ServerboundSignUpdatePacket;)V",
             at = @At(
                     value = "INVOKE",
                     target = "Ljava/util/stream/Stream;map(Ljava/util/function/Function;)Ljava/util/stream/Stream;",

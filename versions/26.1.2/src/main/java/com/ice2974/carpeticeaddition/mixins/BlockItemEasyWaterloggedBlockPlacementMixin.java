@@ -21,13 +21,19 @@ public abstract class BlockItemEasyWaterloggedBlockPlacementMixin {
     @Unique
     private static final ThreadLocal<BlockPlaceContext> CARPET_ICE_ADDITION$PLACEMENT_CONTEXT = new ThreadLocal<>();
 
-    @Inject(method = "placeBlock(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/state/BlockState;)Z", at = @At("HEAD"))
+    // A constant expression preserves the full selector during preprocessing.
+    @Inject(
+            method = "placeBlock(" + "Lnet/minecraft/world/item/context/BlockPlaceContext;"
+                    + "Lnet/minecraft/world/level/block/state/BlockState;)Z",
+            at = @At("HEAD")
+    )
     private void carpetIceAddition$cachePlacementContext(BlockPlaceContext context, BlockState state, CallbackInfoReturnable<Boolean> cir) {
         CARPET_ICE_ADDITION$PLACEMENT_CONTEXT.set(context);
     }
 
     @ModifyArg(
-            method = "placeBlock(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+            method = "placeBlock(" + "Lnet/minecraft/world/item/context/BlockPlaceContext;"
+                    + "Lnet/minecraft/world/level/block/state/BlockState;)Z",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"
@@ -63,7 +69,11 @@ public abstract class BlockItemEasyWaterloggedBlockPlacementMixin {
         }
     }
 
-    @Inject(method = "placeBlock(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/state/BlockState;)Z", at = @At("RETURN"))
+    @Inject(
+            method = "placeBlock(" + "Lnet/minecraft/world/item/context/BlockPlaceContext;"
+                    + "Lnet/minecraft/world/level/block/state/BlockState;)Z",
+            at = @At("RETURN")
+    )
     private void carpetIceAddition$clearPlacementContext(BlockPlaceContext context, BlockState state, CallbackInfoReturnable<Boolean> cir) {
         CARPET_ICE_ADDITION$PLACEMENT_CONTEXT.remove();
     }

@@ -1,4 +1,4 @@
-//#if MC>=12111 && MC<260000
+//#if MC>=12111
 
 package com.ice2974.carpeticeaddition.mixins;
 
@@ -19,8 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Piglin.class)
 public abstract class PiglinMobsSpawnWithoutSpearsMixin {
+    // A constant expression preserves the full selector during preprocessing.
     @Inject(
-            method = "finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;",
+            method = "finalizeSpawn(" + "Lnet/minecraft/world/level/ServerLevelAccessor;"
+                    + "Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;"
+                    + "Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;",
             at = @At("RETURN")
     )
     private void carpetIceAddition$removeNaturalPiglinSpears(
