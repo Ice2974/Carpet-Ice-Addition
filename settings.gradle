@@ -24,7 +24,14 @@ pluginManagement {
                     if (state.rootConfigured) {
                         assert false: "禁止在子项目中使用 plugins {} 声明 Loom 插件: ${reqId}:${requested.version ?: '<unspecified>'}"
                     }
-                    state.rootRequestedLoomPluginIds << reqId
+                    String reqVer = requested.version?.toString()?.trim()
+                    assert reqVer != null && !reqVer.isEmpty():
+                            "根 build.gradle plugins {} 中的 Loom 插件 '${reqId}' 必须显式声明版本号（requested.version 不能为空）"
+                    if (state.rootRequestedLoomVersionsById.containsKey(reqId)) {
+                        String prevVer = state.rootRequestedLoomVersionsById[reqId]
+                        assert false: "根 build.gradle plugins {} 对 Loom 插件 '${reqId}' 存在重复/冲突请求：${prevVer} vs ${reqVer}"
+                    }
+                    state.rootRequestedLoomVersionsById[reqId] = reqVer
                 }
             }
         }
@@ -68,10 +75,12 @@ assert diskDirNames == expectedDirNames:
 //   1) 汇总全部平台使用的 loom 插件坐标集合；
 //   2) 与根 build.gradle 实际加载的 loom 坐标做双向全等防漂移（见文末运行期结构化防漂移校验）。
 
+// 平台允许入口白名单须与 common.gradle 中 jarTaskLoomIds（remap/plain 形态映射）及根 build.gradle plugins {} 声明保持同步。
 def ALLOWED_PLATFORM_LOOM_IDS = [
         'net.fabricmc.fabric-loom-remap',
         'net.fabricmc.fabric-loom'
 ] as Set
+// Loom 家族防御集合（同步覆盖 base/legacy id；与 common.gradle jarTaskLoomIds 及根 build.gradle 配套维护）。
 def LOOM_PLUGIN_FAMILY_IDS = [
         'net.fabricmc.fabric-loom-remap',
         'net.fabricmc.fabric-loom',
@@ -101,6 +110,14 @@ def readPlatformLoomPlugin = { File propsFile ->
         }
     }
     assert loomPlugin: "${propsFile} 缺少必需键 loom_plugin"
+    // 按 java.util.Properties 规则二次核验，防止 Unicode 转义键（如 \u006coom_plugin）绕过原始行重复键检查
+    def javaProps = new Properties()
+    propsFile.withReader('ISO-8859-1') { reader ->
+        javaProps.load(reader)
+    }
+    String propsLoadedLoom = javaProps.getProperty('loom_plugin')?.trim()
+    assert propsLoadedLoom == loomPlugin:
+            "${propsFile} 按 Properties 规则加载的 loom_plugin（'${propsLoadedLoom}'）与原始键文本（'${loomPlugin}'）不一致（禁止 Unicode 转义或隐式覆盖）"
     assert !(loomPlugin =~ /\s/): "${propsFile} 中的 loom_plugin 不得包含空白字符: '${loomPlugin}'"
     def parts = loomPlugin.split(':', -1)
     assert parts.length == 2 && !parts[0].isEmpty() && !parts[1].isEmpty():
@@ -120,6 +137,7 @@ def readPlatformLoomPlugin = { File propsFile ->
 // build 目录跟随 projectDir 不变）；preprocess 插件经 project.parent 取根项目的版本图扩展，
 // 嵌套路径 :versions:<版本> 的 parent 是 :versions，不兼容根 src 模型。
 def usedLoomCoordinates = [] as Set
+def platformLoomByVersion = new LinkedHashMap<String, String>()
 def versionByLoomId = new LinkedHashMap<String, String>()
 def platformsByLoomId = new LinkedHashMap<String, List<String>>().withDefault { [] }
 versionRegistry.each { version ->
@@ -136,19 +154,23 @@ versionRegistry.each { version ->
     }
     versionByLoomId[loomId] = loomVer
     platformsByLoomId[loomId] << version.toString()
-    usedLoomCoordinates << (parsedLoom.coordinate as String)
+    def coord = parsedLoom.coordinate as String
+    usedLoomCoordinates << coord
+    platformLoomByVersion[version.toString()] = coord
     // buildFileName 按 ProjectDescriptor 语义相对 projectDir 解析（versions/<版本>/ -> 仓库根）
     project(":${version}").buildFileName = "../../common.gradle"
 }
 assert file('common.gradle').isFile(): "共享构建入口不存在: ${file('common.gradle')}"
 
 // 根项目与子项目 Loom 插件坐标运行期结构化防漂移校验（替代原静态词法扫描器，fail closed）：
-//   1) 消费 Gradle 原生 buildscript.configurations.classpath（声明依赖 + incoming.resolutionResult）
-//      与 rootProject.plugins，兼容根 build.gradle 一切合法 Groovy 语法、注释与声明排版；
+//   1) 消费 Gradle 原生 buildscript.configurations.classpath（whenObjectAdded 实时监听 + 声明依赖 +
+//      incoming.resolutionResult）与 rootProject.plugins，兼容根 build.gradle 一切合法 Groovy 语法、注释与排版；
 //   2) 强制根项目保留 apply false（withPlugin 即时阻断 + afterEvaluate 复核插件实例与 loom 扩展）；
-//   3) 结合阶段隔离的 eachPlugin 校验，确保根项目 Loom marker 仅来自 plugins {}、无非 marker 类路径注入、
-//      无 resolutionStrategy / 传递依赖篡改，且与全部平台 loom_plugin 集合严格双向全等；
-//   4) projectsEvaluated 终检所有子项目 buildscript.configurations.classpath 不包含任何 Loom 依赖。
+//   3) 结合阶段隔离的 eachPlugin 原始版本校验与 whenObjectAdded 来源/计数校验，确保根项目 Loom marker 仅来自
+//      plugins {}（禁止同坐标双入口与 eachPlugin.useVersion 掩盖漂移）、无非 marker 注入、无 resolutionStrategy /
+//      传递依赖篡改（注意：net.fabricmc.fabric-loom-remap 与 net.fabricmc.fabric-loom 共享核心组件
+//      net.fabricmc:fabric-loom，故强制双 Loom 插件版本保持一致），且与全部平台 loom_plugin 集合严格双向全等；
+//   4) projectsEvaluated 终检全部子项目 run-time loom_plugin 属性与 Settings 解析一致，且 classpath 不含 Loom 依赖。
 def isLoomPluginIdToken = { String id ->
     if (id == null) {
         return false
@@ -170,10 +192,12 @@ def isLoomRelatedArtifact = { String group, String name ->
 }
 
 def loomGuardState = [
-        loomPluginFamilyIds       : LOOM_PLUGIN_FAMILY_IDS,
-        usedLoomCoordinates       : usedLoomCoordinates,
-        rootConfigured            : false,
-        rootRequestedLoomPluginIds: new LinkedHashSet<String>()
+        loomPluginFamilyIds         : LOOM_PLUGIN_FAMILY_IDS,
+        usedLoomCoordinates         : usedLoomCoordinates,
+        platformLoomByVersion       : platformLoomByVersion,
+        rootConfigured              : false,
+        rootRequestedLoomVersionsById: new LinkedHashMap<String, String>(),
+        addedRootMarkerCounts       : new LinkedHashMap<String, Integer>()
 ]
 gradle.ext.set('loomDriftGuardState', loomGuardState)
 
@@ -191,11 +215,29 @@ gradle.projectsLoaded { g ->
         }
     }
 
+    // 实时监听根 classpath 依赖添加：buildscript {} 块早于 plugins {} 执行，此时 rootRequestedLoomVersionsById
+    // 尚未记录对应 id；即使同时在 plugins {} 与 buildscript {} 声明完全相同的坐标也会在添加瞬间 fail closed。
+    root.buildscript.configurations.classpath.allDependencies.whenObjectAdded { dep ->
+        String depGroup = dep.group?.toString()
+        String depName = dep.name?.toString()
+        String depVersion = dep.version?.toString()
+        if (isLoomMarkerDependency(depGroup, depName)) {
+            String pluginId = depGroup
+            assert loomGuardState.rootRequestedLoomVersionsById.containsKey(pluginId):
+                    "根 buildscript classpath 检测到在 plugins {} 之外提前加入的 Loom 插件 marker '${pluginId}:${depVersion ?: '<null>'}'（禁止通过 buildscript.dependencies.classpath 绕过或双入口声明）"
+            int count = (loomGuardState.addedRootMarkerCounts[pluginId] ?: 0) + 1
+            loomGuardState.addedRootMarkerCounts[pluginId] = count
+            assert count == 1:
+                    "根 buildscript classpath 对 Loom 插件 marker '${pluginId}' 存在重复添加（count=${count}，禁止多入口声明）"
+        } else if (isLoomRelatedArtifact(depGroup, depName)) {
+            assert false: "根 buildscript classpath 检测到非 plugins {} marker 的 Loom 依赖 '${depGroup ?: '<null>'}:${depName ?: '<null>'}:${depVersion ?: '<null>'}'（禁止通过 buildscript.dependencies.classpath 绕过）"
+        }
+    }
+
     root.afterEvaluate {
         if (root.state.failure != null) {
             return
         }
-        loomGuardState.rootConfigured = true
 
         LOOM_PLUGIN_FAMILY_IDS.each { loomId ->
             assert !root.pluginManager.hasPlugin(loomId) && root.plugins.findPlugin(loomId) == null:
@@ -226,8 +268,10 @@ gradle.projectsLoaded { g ->
                     assert false: "根项目对 Loom 插件 '${pluginId}' 存在重复/冲突声明：" +
                             "${declaredRootCoordsById[pluginId]} vs ${coord}"
                 }
-                assert pluginId in loomGuardState.rootRequestedLoomPluginIds:
+                assert loomGuardState.rootRequestedLoomVersionsById.containsKey(pluginId):
                         "根 buildscript classpath 检测到未经 plugins {} 声明的 Loom 插件 marker '${coord}'（禁止通过 buildscript.dependencies.classpath 绕过）"
+                assert loomGuardState.addedRootMarkerCounts[pluginId] == 1:
+                        "根 buildscript classpath 对 Loom 插件 marker '${pluginId}' 的添加计数异常（count=${loomGuardState.addedRootMarkerCounts[pluginId]}）"
                 declaredRootCoordsById[pluginId] = coord
                 declaredRootVersionsById[pluginId] = depVersion
             } else if (isLoomRelatedArtifact(depGroup, depName)) {
@@ -267,8 +311,12 @@ gradle.projectsLoaded { g ->
                 assert declaredRootVersionsById.containsKey(pluginId):
                         "根 buildscript classpath 解析到未声明的 Loom 插件 marker '${selGroup}:${selName}:${selVersion ?: '<null>'}'"
                 String declaredVer = declaredRootVersionsById[pluginId]
-                assert selVersion == declaredVer:
-                        "根 Loom 插件 '${pluginId}' 声明版本（${declaredVer}）与实际解析版本（${selVersion}）不一致（可能被 resolutionStrategy 篡改）"
+                String reqVer = loomGuardState.rootRequestedLoomVersionsById[pluginId]
+                assert reqVer != null:
+                        "根 Loom 插件 '${pluginId}' 缺少 eachPlugin 记录的原始 plugins {} 请求版本"
+                assert reqVer == declaredVer && declaredVer == selVersion:
+                        "根 Loom 插件 '${pluginId}' 版本链路不一致：plugins {} 原始请求版本='${reqVer}'，" +
+                        "classpath 声明版本='${declaredVer}'，实际解析版本='${selVersion}'（禁止通过 eachPlugin.useVersion 或 resolutionStrategy 改写）"
                 resolvedRootLoomCoordinates << "${pluginId}:${selVersion}".toString()
                 resolvedVersionsById[pluginId] = selVersion
             } else if (isLoomRelatedArtifact(selGroup, selName)) {
@@ -276,10 +324,13 @@ gradle.projectsLoaded { g ->
             }
         }
 
-        assert resolvedVersionsById.keySet() == loomGuardState.rootRequestedLoomPluginIds:
-                "根 build.gradle plugins {} 请求的 Loom 插件（${loomGuardState.rootRequestedLoomPluginIds.sort()}）" +
+        assert resolvedVersionsById.keySet() == loomGuardState.rootRequestedLoomVersionsById.keySet():
+                "根 build.gradle plugins {} 请求的 Loom 插件（${loomGuardState.rootRequestedLoomVersionsById.keySet().sort()}）" +
                 "与实际解析的 Loom marker（${resolvedVersionsById.keySet().sort()}）不一致"
 
+        // net.fabricmc.fabric-loom-remap 与 net.fabricmc.fabric-loom 均传递依赖核心组件 net.fabricmc:fabric-loom，
+        // 两者在类路径上共享同一份核心组件实例；故此处强制校验解析到的核心组件版本与根声明的插件版本完全一致，
+        // 同时防止传递依赖覆盖、resolutionStrategy 强制修改或双 Loom 插件声明不同版本造成版本混用冲突。
         def expectedCoreVersions = resolvedVersionsById.values() as Set
         def fabricLoomCoreVersions = resResult.allComponents.findAll { comp ->
             def mv = comp.moduleVersion
@@ -297,6 +348,10 @@ gradle.projectsLoaded { g ->
         assert resolvedRootLoomCoordinates == loomGuardState.usedLoomCoordinates:
                 "根 build.gradle plugins 块实际解析的 Loom 坐标与平台 loom_plugin 使用集合不一致：" +
                 "resolved=${resolvedRootLoomCoordinates.sort()} used=${loomGuardState.usedLoomCoordinates.sort()}（多声明/漏声明/版本漂移均 fail closed）"
+
+        // 时序约束：置于 root.afterEvaluate 末尾置位，确保根自身 plugins {} / 延迟插件解析已全部完成，
+        // 避免误将根请求判定为子项目请求；若子项目经 evaluationDependsOn 等提前求值，则由 gradle.beforeProject 兜底提前置位。
+        loomGuardState.rootConfigured = true
     }
 
     g.projectsEvaluated {
@@ -304,6 +359,11 @@ gradle.projectsLoaded { g ->
             if (sub.state.failure != null) {
                 return
             }
+            String expectedPlatformLoom = loomGuardState.platformLoomByVersion[sub.name]
+            String actualPlatformLoom = sub.findProperty('loom_plugin')?.toString()
+            assert actualPlatformLoom == expectedPlatformLoom:
+                    "子项目 ${sub.path} 运行期解析的 loom_plugin（'${actualPlatformLoom}'）与 Settings 阶段读取的" +
+                    " ${sub.file('gradle.properties')} 值（'${expectedPlatformLoom}'）不一致（禁止 Unicode 转义或 -Ploom_plugin 覆盖）"
             assert !(sub.plugins.hasPlugin('net.fabricmc.fabric-loom-remap') && sub.plugins.hasPlugin('net.fabricmc.fabric-loom')):
                     "子项目 ${sub.path} 不允许同时应用多个 Loom 主插件"
             def subCp = sub.buildscript.configurations.classpath
