@@ -703,6 +703,7 @@ jobs:
         with:
           modrinth-id: '3ZWOd2ma'
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-environment: 'client? | server'
           modrinth-featured: false
           # token 仅 VERSION_CREATE：禁用 unfeature（默认 subset 会 PATCH 历史 Version 导致 401）
           modrinth-unfeature-mode: none
