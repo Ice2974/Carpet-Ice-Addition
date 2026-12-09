@@ -51,7 +51,7 @@ class MachineStatusRollbackWarningConfigTest {
     private List<Pattern> loadPatterns(String json) throws Exception {
         Path file = directory.resolve("warning.json");
         Files.writeString(file, json);
-        // Exercise the production loader without initializing FabricLoader or changing global config.
+        // 测试实际使用的加载器，避免初始化 FabricLoader 或修改全局配置。
         Method load = MachineStatusRollbackWarningConfig.class.getDeclaredMethod("load", Path.class);
         load.setAccessible(true);
         Object state = load.invoke(null, file);

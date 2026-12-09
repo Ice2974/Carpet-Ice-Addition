@@ -21,7 +21,7 @@ public abstract class DisableFallingBlockDuplicationDimensionCheckMixin {
         }
 
         FallingBlockEntity source = (FallingBlockEntity) (Object) this;
-        // Cross-dimensional vanilla teleport returns a replacement entity and leaves this source level unchanged.
+        // 原版跨维度传送会返回一个替代实体，源实体仍关联原来的世界。
         if (source.level().dimension() != transition.newLevel().dimension()) {
             source.forceTickAfterTeleportToDuplicate = true;
         }

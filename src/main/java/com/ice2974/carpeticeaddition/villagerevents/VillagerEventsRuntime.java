@@ -10,7 +10,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Server-side entry points for villagerEvents event capture and output. */
+/** villagerEvents 捕获和输出事件的服务端入口。 */
 public final class VillagerEventsRuntime {
     private static final AtomicLong SEQUENCE = new AtomicLong();
 

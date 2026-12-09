@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** Pure preflight, with no Fabric or server dependencies. */
+/** 独立的预检逻辑，无需 Fabric 或服务器。 */
 public final class RecipeConflictRegistrationValidator {
     private static final Pattern ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9/._-]+");
     public record Registration(String rule, String pack, RecipeConflictDefinition conflict) {}

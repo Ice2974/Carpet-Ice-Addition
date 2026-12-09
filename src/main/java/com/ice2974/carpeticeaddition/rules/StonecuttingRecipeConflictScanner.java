@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Shared external stonecutting result matching and platform result resolution. */
+/** 共享外部切石配方结果的匹配逻辑及各平台的结果解析入口。 */
 public final class StonecuttingRecipeConflictScanner {
     private static final Logger LOGGER = LoggerFactory.getLogger("Carpet Ice Addition");
     private static final Set<RecipeConflictDefinition> UNRESOLVABLE_RECIPE_WARNED = ConcurrentHashMap.newKeySet();

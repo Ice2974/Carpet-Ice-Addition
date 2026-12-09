@@ -17,22 +17,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Overrides {@code getTickDelay} for vanilla lava (both source and flowing)
- * based on the {@code lavaFluidTickDelay} rule.
+ * 根据 {@code lavaFluidTickDelay} 规则覆盖原版岩浆（含源头与流动状态）的
+ * {@code getTickDelay}。
  *
- * <p>1.21.11 variant: ultrawarm is accessed via the environment attribute
- * {@code EnvironmentAttributes.FAST_LAVA}, which replaced
- * {@code DimensionType.ultrawarm()} starting from 1.21.11.
+ * <p>从 1.21.11 起，使用环境属性 {@code EnvironmentAttributes.FAST_LAVA}
+ * 代替 {@code DimensionType.ultrawarm()}，判断当前维度中的岩浆是否流动得更快。
  *
- * <p>When the rule is {@code vanilla} (the default) or {@code freeze}, vanilla's
- * own body runs untouched, so other mods hooking the same method also take
- * effect. Under {@code freeze} the actual flow is frozen by
- * {@code FlowingFluidFreezeMixin}, which re-schedules keep-alive ticks using
- * the runtime {@code getTickDelay} result. Otherwise the configured delay is
- * forced, divided by 3 (minimum 1) in ultrawarm dimensions.
+ * <p>规则为 {@code vanilla}（默认值）或 {@code freeze} 时，照常执行原版方法，
+ * 其他模组对同一方法的注入仍会生效。规则为 {@code freeze} 时，
+ * 由 {@code FlowingFluidFreezeMixin} 冻结流动，并以运行时的
+ * {@code getTickDelay} 结果安排后续流体刻。其余情况下，强制使用配置的延迟，
+ * 在超热维度中将其除以 3，最小为 1。
  *
- * <p>The identity check ({@code self == Fluids.LAVA || self == Fluids.FLOWING_LAVA})
- * ensures third-party fluids that extend {@link LavaFluid} are not affected.
+ * <p>通过实例判等（{@code self == Fluids.LAVA || self == Fluids.FLOWING_LAVA}）
+ * 限定原版岩浆，避免影响继承 {@link LavaFluid} 的第三方流体。
  */
 @Mixin(LavaFluid.class)
 public abstract class LavaFluidTickDelayMixin {

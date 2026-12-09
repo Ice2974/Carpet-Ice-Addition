@@ -27,7 +27,7 @@ public final class VillagerTradingOptimizationTasks {
     private VillagerTradingOptimizationTasks() {
     }
 
-    // Swim has no type parameter in 1.21.1.
+    // 1.21.1 的 Swim 没有类型参数。
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static ImmutableList<Pair<Integer, ? extends BehaviorControl<? super Villager>>> createCoreTasks(
             VillagerProfession profession, float speed) {

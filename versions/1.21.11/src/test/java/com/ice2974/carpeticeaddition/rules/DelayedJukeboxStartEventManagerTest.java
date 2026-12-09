@@ -165,8 +165,8 @@ class DelayedJukeboxStartEventManagerTest {
     }
 
     private static RecordingLevel recordingLevel() throws ReflectiveOperationException {
-        // Only world identity and the overridden event sink are used by this manager.
-        // Bypass ServerLevel construction to avoid starting a server or accessing saves.
+        // 此管理器只使用世界的实例身份和测试中重写的事件接收方法。
+        // 跳过 ServerLevel 构造过程，避免启动服务器或访问存档。
         Field field = Unsafe.class.getDeclaredField("theUnsafe");
         field.setAccessible(true);
         RecordingLevel level = (RecordingLevel) ((Unsafe) field.get(null)).allocateInstance(RecordingLevel.class);

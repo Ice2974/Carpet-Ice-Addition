@@ -29,12 +29,12 @@ public final class CrafterOutputBlockHelper {
     }
 
     private static Container createSnapshot(Container inventory) {
-        // A vanilla copy cannot preserve subclass overrides or their additional state.
-        // Keep custom crafters on the original admission path instead of bypassing it.
+        // 原版副本无法保留子类的重写逻辑或额外状态。
+        // 自定义合成器沿用原有的物品接纳流程。
         if (inventory.getClass() == CrafterBlockEntity.class) {
             CrafterBlockEntity crafter = (CrafterBlockEntity) inventory;
-            // Vanilla crafter admission depends on the other slots after each insertion.
-            // Keep this copy detached from the world; never temporarily edit the target.
+            // 原版合成器每次插入后都会依据其他槽位的状态判断能否继续接纳物品。
+            // 让副本独立于世界，避免临时修改目标合成器。
             CrafterBlockEntity copy = new CrafterBlockEntity(crafter.getBlockPos(), crafter.getBlockState());
             for (int slot = 0; slot < crafter.getContainerSize(); slot++) {
                 copy.setItem(slot, crafter.getItem(slot).copy());

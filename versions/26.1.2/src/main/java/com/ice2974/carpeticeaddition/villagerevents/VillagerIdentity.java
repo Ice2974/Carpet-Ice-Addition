@@ -8,7 +8,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 
-/** Builds the villager identity component; vanilla keys are left for each client to translate. */
+/** 构建村民身份文本组件，原版翻译键由各客户端解析。 */
 final class VillagerIdentity {
     private VillagerIdentity() { }
 

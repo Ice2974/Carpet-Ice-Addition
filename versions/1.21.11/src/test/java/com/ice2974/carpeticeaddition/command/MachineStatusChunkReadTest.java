@@ -44,7 +44,7 @@ class MachineStatusChunkReadTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        // These fixtures never start a server, open a world, or run Minecraft constructors.
+        // 这些测试夹具无需启动服务器、打开世界或调用 Minecraft 构造器。
         chunks = allocate(ProbeChunkCache.class);
         chunks.available = new CompletableFuture<>();
         ProbeLevel level = allocate(ProbeLevel.class);
@@ -135,7 +135,7 @@ class MachineStatusChunkReadTest {
 
         @Override
         public boolean hasChunk(int x, int z) {
-            return true; // A FULL ticket may exist even while the chunk is not ready.
+            return true; // 区块就绪前也可能已经存在 FULL 加载票据。
         }
 
         @Override

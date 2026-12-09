@@ -105,7 +105,7 @@ class KillItemConfigManagerTest {
         assertThrows(IOException.class, () -> KillItemConfigManager.removeBlacklistItem("minecraft:diamond"));
         assertThrows(IOException.class, KillItemConfigManager::clearBlacklist);
         assertThrows(IOException.class, () -> KillItemConfigManager.setClearNamedItems(true));
-        // A no-op against the fallback must not report success while the real value is unknown.
+        // 真实值未知时，即使操作未改变回退值，也不能报告成功。
         assertThrows(IOException.class, () -> KillItemConfigManager.setClearNamedItems(false));
     }
 }

@@ -7,23 +7,19 @@ import com.ice2974.carpeticeaddition.rules.FluidTickDelayValidator;
 import static carpet.api.settings.RuleCategory.FEATURE;
 
 /**
- * Fluid tick-delay rules.
+ * 流体刻延迟规则。
  *
- * <p>The {@link FluidTickDelayValidator} needs the MC type {@code CommandSourceStack}.
- * The pure parsing logic itself is shared via {@link FluidTickDelayUtil}.
+ * <p>{@link FluidTickDelayValidator} 依赖 Minecraft 的 {@code CommandSourceStack} 类型。
+ * 纯解析逻辑由 {@link FluidTickDelayUtil} 提供。
  *
- * <p>The rule default is the {@code vanilla} sentinel: CIA does not override
- * {@code getTickDelay} at all, so vanilla (and other mods hooking the same
- * method) decide the delay. Any explicit integer — including values equal to
- * the vanilla defaults — is a forced override; {@code freeze} freezes flow
- * scheduling, with the keep-alive period obtained at runtime through the
- * vanilla {@code getTickDelay} call path rather than from the cached delay.
+ * <p>规则默认值为 {@code vanilla}，由原版及注入同一方法的其他模组通过
+ * {@code getTickDelay} 决定延迟。任何显式整数都会强制覆盖延迟，即使等于原版默认值。
+ * {@code freeze} 会冻结流动调度，通过原版 {@code getTickDelay} 调用路径在运行时获取续排周期。
  *
- * <p>Cached values ({@link #waterFrozen}, {@link #waterDelay}, etc.) are updated
- * by {@link #refreshCachedValues()} on the server main thread (after
- * {@code parseSettingsClass}, after each rule change via the rule observer, and
- * as a fallback in {@code onServerLoadedWorlds}). They are read from Mixin hot
- * paths ({@code getTickDelay} / {@code tick}).
+ * <p>缓存值（{@link #waterFrozen}、{@link #waterDelay} 等）由服务端主线程上的
+ * {@link #refreshCachedValues()} 更新。调用时机包括 {@code parseSettingsClass}
+ * 之后、规则观察器收到规则变更时，以及 {@code onServerLoadedWorlds} 中的兜底刷新。
+ * Mixin 的高频路径（{@code getTickDelay} 和 {@code tick}）会读取这些缓存值。
  */
 public final class CarpetIceAdditionFluidSettings {
     public static final String ICE = CarpetIceAdditionSettings.ICE;
@@ -47,7 +43,7 @@ public final class CarpetIceAdditionFluidSettings {
     )
     public static String lavaFluidTickDelay = FluidTickDelayUtil.VANILLA;
 
-    // ---- Cached values (written from main thread, read from Mixin hot paths) ----
+    // ---- 缓存值（主线程写入，Mixin 高频路径读取）----
 
     public static volatile boolean waterFrozen = false;
     public static volatile boolean waterVanilla = true;
@@ -58,9 +54,8 @@ public final class CarpetIceAdditionFluidSettings {
     public static volatile int lavaDelay = FluidTickDelayUtil.DEFAULT_LAVA_DELAY;
 
     /**
-     * Re-reads the rule fields and refreshes the cached mode / delay / frozen
-     * flags. Called on the server main thread after rule registration, on every
-     * rule change, and as a fallback in {@code onServerLoadedWorlds}.
+     * 重新读取规则字段，刷新缓存的模式、延迟和冻结标志。规则注册后和每次变更时
+     * 均在服务端主线程调用，并在 {@code onServerLoadedWorlds} 中兜底调用。
      */
     public static void refreshCachedValues() {
         FluidTickDelayUtil.CachedDelayState water = FluidTickDelayUtil.computeWaterState(waterFluidTickDelay);

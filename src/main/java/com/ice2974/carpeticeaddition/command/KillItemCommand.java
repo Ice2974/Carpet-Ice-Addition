@@ -634,7 +634,7 @@ public final class KillItemCommand {
                         return constructor;
                     }
                 } catch (NoSuchMethodException ignored) {
-                    // Try the next nested event implementation.
+                    // 尝试下一个嵌套的事件实现。
                 }
             }
         }

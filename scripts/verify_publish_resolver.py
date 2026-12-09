@@ -129,7 +129,7 @@ class PublishResolverTests(unittest.TestCase):
                 metadata = self.metadata(layout, row)
                 metadata["mixins"] = mixins
                 self.assertEqual(call("attribute_asset", layout, self.asset(layout, row, metadata)), row)
-        # A legacy-style filename must be rejected as an unknown actual filename.
+        # 旧式文件名应被判为未知的实际产物文件名。
         with self.assertRaises(ValueError):
             call("attribute_asset", layout, self.asset(layout, row, name="Carpet-Ice-Addition-v3.0.0-mc1211.jar"))
 

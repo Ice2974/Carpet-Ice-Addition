@@ -1,29 +1,24 @@
 package com.ice2974.carpeticeaddition.rules;
 
 /**
- * Pure-Java ordering and parameter primitives for the {@code enhancedTrident} Carpet rule.
+ * 为 Carpet 规则 {@code enhancedTrident} 提供纯 Java 的排序和参数计算。
  *
- * <p>This class is intentionally free of Minecraft types so it can be unit-tested by the
- * core-platform test suite ({@code :1.21.11:test}). The Minecraft-facing sweep lives in
- * {@link EnhancedTridentSweeper}, which delegates the per-candidate geometry to vanilla
- * {@code AABB} methods (bytecode-verified identical across all supported versions):
- * group 0 (segment start inside the margin-inflated candidate box) via
- * {@code AABB#contains} semantics — implemented here as {@link #boxContains} — and
- * group 1 via a direct {@code AABB#clip(start, end)} call in the Sweeper. Group 0 is an
- * intentional rule extension over vanilla flight (where {@code AABB#clip} returns empty
- * for a start inside the box, so such candidates are never hit), required so a piston can
- * re-hit an entity the trident never left. Zero-length segments are rejected up front,
- * so a stationary trident never establishes an attack round.
+ * <p>此类无需 Minecraft 类型即可在核心平台运行单元测试（{@code :1.21.11:test}）。
+ * {@link EnhancedTridentSweeper} 负责游戏内的扫掠检测，按原版 {@code AABB} 方法计算
+ * 各候选目标的几何关系。这些方法的字节码已核对，在所有受支持的版本中一致。
+ * 第 0 组的线段起点在按边距扩张后的候选碰撞箱内，按 {@code AABB#contains}
+ * 的语义判断，由本类的 {@link #boxContains} 实现。第 1 组由扫掠器直接调用
+ * {@code AABB#clip(start, end)}。原版飞行检测若从箱内起步，{@code AABB#clip}
+ * 会返回空结果。规则增加第 0 组，使活塞推动三叉戟时能再次命中尚未离开的实体。
+ * 先排除零长度线段，确保静止的三叉戟不会开启攻击轮次。
  *
- * <p>Orderings must stay deterministic regardless of broadphase iteration order because
- * they decide which target becomes the head (and therefore which target's vanilla
- * self-motion response is kept).
+ * <p>无论粗筛按什么顺序遍历，排序结果都必须一致。排序决定首个命中目标，
+ * 原版对三叉戟自身运动的响应也随该目标确定。
  */
 public final class EnhancedTridentHelper {
 
     /**
-     * Segments whose squared length does not exceed this value squared count as zero
-     * displacement and never establish an attack round.
+     * 长度平方不超过此值平方的线段视为零位移，不会开启攻击轮次。
      */
     public static final double EPSILON = 1.0E-7;
 
@@ -86,10 +81,9 @@ public final class EnhancedTridentHelper {
     }
 
     /**
-     * Total order over sweep hits: group 0 (segment start inside the candidate box) first,
-     * then ascending within-group sort key (group 0: candidate-box center projected onto
-     * the movement direction; group 1: segment entry parameter), ties broken by ascending
-     * entity id. Deterministic regardless of broadphase iteration order.
+     * 为扫掠命中定义全序。第 0 组（线段起点在候选碰撞箱内）优先，各组内按排序键升序排列。
+     * 第 0 组的排序键为候选箱中心在运动方向上的投影，第 1 组为线段入箱参数。
+     * 排序键相同时按实体 ID 升序排列，结果与粗筛遍历顺序无关。
      */
     public static int compareHits(int groupA, double keyA, int idA, int groupB, double keyB, int idB) {
         if (groupA != groupB) {

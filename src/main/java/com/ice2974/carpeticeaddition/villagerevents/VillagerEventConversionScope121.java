@@ -5,8 +5,8 @@ import java.util.ArrayDeque;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Only used for the 1.21.1 ServerWorldAccess default method, whose void signature hides
- * spawnEntity's boolean result. The stack is scoped to one original call and is always popped.
+ * 仅用于 1.21.1 的 ServerWorldAccess 默认方法，该方法返回 void，无法直接取得
+ * spawnEntity 的布尔结果。栈中的记录仅在单次原方法调用中有效，且始终会出栈。
  */
 public final class VillagerEventConversionScope121 {
     private static final ThreadLocal<ArrayDeque<Frame>> STACK = ThreadLocal.withInitial(ArrayDeque::new);

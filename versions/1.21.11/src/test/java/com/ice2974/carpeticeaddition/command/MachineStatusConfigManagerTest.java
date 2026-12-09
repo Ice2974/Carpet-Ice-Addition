@@ -46,7 +46,7 @@ class MachineStatusConfigManagerTest {
         Files.move(path, backup);
         byte[] original = Files.readAllBytes(backup);
 
-        // A directory at the file path triggers a real, portable read failure.
+        // 在预期文件的位置创建目录，可在各平台触发实际的读取失败。
         Files.createDirectory(path);
         MachineStatusConfigManager.initialize(saveRoot);
         assertTrue(MachineStatusConfigManager.snapshot().isEmpty());

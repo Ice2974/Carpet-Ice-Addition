@@ -154,7 +154,7 @@ jobs:
 
 
           def release_label(value):
-              # Derived view of common.gradle naming; collect_assets checks real Gradle outputs.
+              # 按 common.gradle 的命名规则推导文件名，由 collect_assets 校验 Gradle 的实际产物。
               require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+(?:\s*[~-]\s*[0-9]+(?:\.[0-9]+)+)?", value),
                       f"Invalid release_minecraft_range: {value}")
               parts = re.split(r"\s*[~-]\s*", value)

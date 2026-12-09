@@ -11,11 +11,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Synchronizes only the craftableCoralBlocks recipe-book state.
+ * 仅同步 craftableCoralBlocks 的配方书状态。
  *
- * <p>Recipe IDs are the authoritative identity.  RecipeEntry instances are
- * resolved from the current RecipeManager for each synchronization and are
- * never retained across a datapack reload.
+ * <p>配方 ID 是判定配方身份的依据。每次同步都从当前 RecipeManager 获取
+ * RecipeEntry 实例，数据包重载后重新获取。
  */
 public final class CraftableCoralBlocksRecipeBookHelper {
     private CraftableCoralBlocksRecipeBookHelper() {

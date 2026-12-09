@@ -6,16 +6,14 @@ import net.minecraft.commands.CommandSourceStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Validator for {@code waterFluidTickDelay} and {@code lavaFluidTickDelay}.
+ * 验证 {@code waterFluidTickDelay} 和 {@code lavaFluidTickDelay} 的规则值。
  *
- * <p>Accepts the literal {@code freeze}, the literal {@code vanilla}, or an
- * integer from 1 through {@link FluidTickDelayUtil#MAX_FLUID_TICK_DELAY};
- * rejects zero, negatives, decimals, non-numeric strings, empty strings and
- * out-of-range values. Delegates the actual parsing to the common
- * {@link FluidTickDelayUtil} so the logic is unit-tested there.
+ * <p>接受 {@code freeze}、{@code vanilla} 或 1 至
+ * {@link FluidTickDelayUtil#MAX_FLUID_TICK_DELAY} 的整数。拒绝零、负数、小数、
+ * 非数字字符串、空字符串和越界值。实际解析委托给共享的 {@link FluidTickDelayUtil}，
+ * 解析逻辑由该类的单元测试覆盖。
  *
- * <p>This validator is side-effect free: it only validates the input. Cache
- * refresh happens in the rule observer after a successful set.
+ * <p>验证器只校验输入。规则设置成功后，由规则观察器刷新缓存。
  */
 public final class FluidTickDelayValidator extends Validator<String> {
     @Override

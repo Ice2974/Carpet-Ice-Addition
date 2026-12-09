@@ -16,7 +16,7 @@ public final class DelayedJukeboxStartEventManager {
     public static void queueStart(ServerLevel world, BlockPos pos, int songRawId) {
         PendingWorldEvents state = PENDING_EVENTS.computeIfAbsent(world, ignored -> new PendingWorldEvents());
         BlockPos key = pos.immutable();
-        // A later START replaces a previous STOP at this position.
+        // 同一位置后到的 START 事件会替换先前的 STOP 事件。
         state.startEvents.put(key, songRawId);
     }
 
@@ -46,8 +46,8 @@ public final class DelayedJukeboxStartEventManager {
     }
 
     /**
-     * Drops all pending events. Called when the server closes so the static map
-     * does not keep strong references to unloaded {@link ServerLevel} instances.
+     * 丢弃所有待处理事件。服务器关闭时调用，以免静态映射表继续
+     * 持有已卸载的 {@link ServerLevel} 实例的强引用。
      */
     public static void clearAll() {
         PENDING_EVENTS.clear();

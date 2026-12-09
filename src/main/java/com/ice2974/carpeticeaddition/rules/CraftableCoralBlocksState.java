@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
-/** Independent runtime lock for CraftableCoralBlocks. */
+/** CraftableCoralBlocks 的独立运行时锁。 */
 public final class CraftableCoralBlocksState {
     static final RecipeConflictLock LOCK = new RecipeConflictLock();
     private CraftableCoralBlocksState() {}

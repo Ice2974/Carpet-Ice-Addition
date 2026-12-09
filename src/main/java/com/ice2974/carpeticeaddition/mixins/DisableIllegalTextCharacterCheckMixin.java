@@ -16,7 +16,7 @@ public abstract class DisableIllegalTextCharacterCheckMixin {
             int codePoint,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        // Keep vanilla CR rejection so every clipboard path retains its CR cleanup.
+        // 保留原版对回车字符（CR）的拒绝逻辑，使所有剪贴板路径继续清理该字符。
         if (CarpetIceAdditionSettings.disableIllegalTextCharacterCheck && codePoint != '\r') {
             cir.setReturnValue(true);
         }

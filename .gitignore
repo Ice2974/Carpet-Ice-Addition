@@ -38,12 +38,12 @@ bin/
 # Git
 .shelf/
 
-# Temporary files
+# 临时文件
 .tmp/
 *.tmp
 *.bak
 *.old
 *.orig
 
-# Local references
+# 本地参考资料
 references/

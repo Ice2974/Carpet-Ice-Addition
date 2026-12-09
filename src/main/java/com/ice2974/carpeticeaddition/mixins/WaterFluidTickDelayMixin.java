@@ -12,18 +12,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Overrides {@code getTickDelay} for vanilla water (both source and flowing)
- * based on the {@code waterFluidTickDelay} rule.
+ * 根据 {@code waterFluidTickDelay} 规则覆盖原版水（含源头与流动状态）的
+ * {@code getTickDelay}。
  *
- * <p>When the rule is {@code vanilla} (the default) or {@code freeze}, vanilla's
- * own body runs untouched, so other mods hooking the same method also take
- * effect. Under {@code freeze} the actual flow is frozen by
- * {@code FlowingFluidFreezeMixin}, which re-schedules keep-alive ticks using
- * the runtime {@code getTickDelay} result. Otherwise the configured delay is
- * forced, shadowing vanilla.
+ * <p>规则为 {@code vanilla}（默认值）或 {@code freeze} 时，照常执行原版方法，
+ * 其他模组对同一方法的注入仍会生效。规则为 {@code freeze} 时，
+ * 由 {@code FlowingFluidFreezeMixin} 冻结流动，并以运行时的
+ * {@code getTickDelay} 结果安排后续流体刻。其余情况下，强制使用配置的延迟。
  *
- * <p>The identity check ({@code self == Fluids.WATER || self == Fluids.FLOWING_WATER})
- * ensures third-party fluids that extend {@link WaterFluid} are not affected.
+ * <p>通过实例判等（{@code self == Fluids.WATER || self == Fluids.FLOWING_WATER}）
+ * 限定原版水，避免影响继承 {@link WaterFluid} 的第三方流体。
  */
 @Mixin(WaterFluid.class)
 public abstract class WaterFluidTickDelayMixin {

@@ -14,7 +14,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Observes only an active Villager conversion; every other Mob conversion is passed through unchanged. */
+/** 仅观察正在进行的 Villager 转化，其余 Mob 转化沿用原流程。 */
 @Mixin(Mob.class)
 public abstract class MobVillagerConversionMixin {
     //#disable-remap

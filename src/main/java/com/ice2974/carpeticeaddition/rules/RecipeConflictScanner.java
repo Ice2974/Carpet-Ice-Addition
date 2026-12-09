@@ -5,7 +5,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.world.item.crafting.RecipeType;
 
-/** Shared traversal; platform adapters retain recipe extraction and error policy. */
+/** 共享遍历逻辑，各平台适配器保留原有的配方提取和错误处理策略。 */
 public final class RecipeConflictScanner {
     private RecipeConflictScanner() {}
     public static boolean matchesType(RecipeConflictDefinition definition, RecipeType<?> type) {

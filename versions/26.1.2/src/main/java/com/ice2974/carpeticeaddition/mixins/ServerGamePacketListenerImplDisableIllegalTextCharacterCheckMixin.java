@@ -12,7 +12,7 @@ import java.util.function.Function;
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerGamePacketListenerImplDisableIllegalTextCharacterCheckMixin {
 
-    // A constant expression preserves the full selector during preprocessing.
+    // 使用常量表达式可在预处理时保留完整的选择器。
     @ModifyArg(
             method = "handleSignUpdate(" + "Lnet/minecraft/network/protocol/game/ServerboundSignUpdatePacket;)V",
             at = @At(

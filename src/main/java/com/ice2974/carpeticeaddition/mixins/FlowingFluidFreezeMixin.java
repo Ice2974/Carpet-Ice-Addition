@@ -15,25 +15,20 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Freezes the flow of vanilla water and/or lava by cancelling the scheduled
- * fluid tick (the flow entry point) and re-scheduling a keep-alive tick so the
- * fluid does not permanently lose its schedule.
+ * 取消已计划的流体刻（流动入口）以冻结原版水或岩浆的流动，
+ * 并重新安排一次流体刻以维持调度。
  *
- * <p>Only enters a freeze branch when the tick's target fluid is vanilla
- * water or lava AND the corresponding rule is {@code freeze}. Non-target
- * fluids and non-frozen rules are passed through unchanged.
+ * <p>仅在目标为原版水或岩浆且对应规则为 {@code freeze} 时进入冻结分支。
+ * 其他流体及未冻结的流体继续按原流程处理。
  *
- * <p>The keep-alive re-schedule uses the fluid currently at the position (not
- * the stale {@code this}), so that if the block has been replaced the stale
- * schedule dies out instead of creating ghost ticks.
+ * <p>续排时使用当前位置的流体。方块被替换后，旧流体的调度会自然终止，
+ * 避免为已失效的 {@code this} 继续安排流体刻。
  *
- * <p>The keep-alive delay is taken from {@code currentFluid.getTickDelay(world)}
- * at runtime rather than from the cached rule state: under {@code freeze} the
- * tick-delay mixins do not override {@code getTickDelay}, so other mods
- * hooking that method may alter the keep-alive period, while the flow itself
- * stays frozen.
+ * <p>续排延迟在运行时通过 {@code currentFluid.getTickDelay(world)} 获取。
+ * 规则为 {@code freeze} 时，流体刻延迟 Mixin 保留 {@code getTickDelay} 的原有调用，
+ * 因此注入该方法的其他模组仍可改变续排周期，流体本身继续保持冻结。
  *
- * <p>1.21.3-1.21.11 variant: {@code onScheduledTick(ServerWorld, BlockPos, BlockState, FluidState)}.
+ * <p>1.21.3 至 1.21.11 的注入签名为 {@code onScheduledTick(ServerWorld, BlockPos, BlockState, FluidState)}。
  */
 @Mixin(FlowingFluid.class)
 public abstract class FlowingFluidFreezeMixin {

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class FluidTickDelayUtilTest {
 
-    // ---- isValidRuleValue ----
+    // ---- 判断规则值是否有效（isValidRuleValue）----
 
     @Test
     void acceptsFreeze() {
@@ -78,7 +78,7 @@ class FluidTickDelayUtilTest {
         assertFalse(FluidTickDelayUtil.isValidRuleValue("5 "));
     }
 
-    // ---- isFrozen / isVanilla ----
+    // ---- 识别冻结与原版模式（isFrozen / isVanilla）----
 
     @Test
     void isFrozenTrueForFreeze() {
@@ -114,7 +114,7 @@ class FluidTickDelayUtilTest {
         assertFalse(FluidTickDelayUtil.isValidRuleValue("VANILLA"));
     }
 
-    // ---- parsePositiveDelayOrNull ----
+    // ---- 解析正整数延迟（parsePositiveDelayOrNull）----
 
     @Test
     void parsesValidDelays() {
@@ -140,7 +140,7 @@ class FluidTickDelayUtilTest {
         assertNull(FluidTickDelayUtil.parsePositiveDelayOrNull(null));
     }
 
-    // ---- getLavaDelay ----
+    // ---- 计算岩浆实际延迟（getLavaDelay）----
 
     @Test
     void lavaDelayNonUltrawarmReturnsConfigured() {
@@ -175,7 +175,7 @@ class FluidTickDelayUtilTest {
         assertEquals(96000, Math.multiplyExact(fastDelay, 4));
     }
 
-    // ---- computeWaterState (cache logic) ----
+    // ---- 计算水的缓存状态（computeWaterState）----
 
     @Test
     void waterVanillaIsPassthroughMode() {
@@ -218,7 +218,7 @@ class FluidTickDelayUtilTest {
         assertEquals(72000, state.delay());
     }
 
-    // ---- computeLavaState (cache logic) ----
+    // ---- 计算岩浆的缓存状态（computeLavaState）----
 
     @Test
     void lavaVanillaIsPassthroughMode() {
@@ -261,7 +261,7 @@ class FluidTickDelayUtilTest {
         assertEquals(72000, state.delay());
     }
 
-    // ---- independence ----
+    // ---- 水与岩浆缓存相互独立 ----
 
     @Test
     void waterAndLavaStatesAreIndependent() {
@@ -273,7 +273,7 @@ class FluidTickDelayUtilTest {
         assertEquals(FluidTickDelayUtil.DEFAULT_LAVA_DELAY, lava.delay());
     }
 
-    // ---- invalid values fall back to vanilla passthrough ----
+    // ---- 无效值回退到原版模式 ----
 
     @Test
     void invalidWaterValueFallsBackToVanilla() {
@@ -310,7 +310,7 @@ class FluidTickDelayUtilTest {
         assertEquals(FluidTickDelayUtil.DEFAULT_WATER_DELAY, state.delay());
     }
 
-    // ---- CachedDelayState equality ----
+    // ---- 缓存状态相等性（CachedDelayState）----
 
     @Test
     void cachedStateEqualsWorks() {

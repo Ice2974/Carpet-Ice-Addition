@@ -257,7 +257,7 @@ class StonecutterRefresherDispatcherTest {
                 field.set(target, value);
                 return;
             } catch (NoSuchFieldException ignored) {
-                // Continue to the field's declaring superclass.
+                // 继续向上查找声明该字段的父类。
             }
         }
         throw new NoSuchFieldException(name);

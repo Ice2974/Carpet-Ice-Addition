@@ -3,73 +3,63 @@ package com.ice2974.carpeticeaddition.rules;
 import java.util.Objects;
 
 /**
- * Pure-Java parsing and calculation helpers for the {@code waterFluidTickDelay}
- * and {@code lavaFluidTickDelay} Carpet rules.
+ * 为 Carpet 规则 {@code waterFluidTickDelay} 和 {@code lavaFluidTickDelay}
+ * 提供纯 Java 的解析与计算方法。
  *
- * <p>This class is intentionally free of Minecraft types so it can be unit-tested
- * by the core-platform test suite ({@code :1.21.11:test}). The actual rule fields
- * and their {@code Validator} (which needs MC types) live in
- * {@code CarpetIceAdditionFluidSettings}.
+ * <p>此类无需 Minecraft 类型即可在核心平台运行单元测试（{@code :1.21.11:test}）。
+ * 规则字段及依赖 Minecraft 类型的 {@code Validator} 在
+ * {@code CarpetIceAdditionFluidSettings} 中接入。
  */
 public final class FluidTickDelayUtil {
-    /** Sentinel value indicating that a fluid is frozen. */
+    /** 表示流体已冻结的特殊值。 */
     public static final String FREEZE = "freeze";
 
     /**
-     * Sentinel value indicating that vanilla's own tick-delay calculation must
-     * be used unmodified, letting vanilla (and other mods hooking the same
-     * method) decide the delay. This is the rule default.
+     * 规则的默认特殊值，表示沿用原版的流体刻延迟计算。
+     * 实际延迟由原版及注入同一方法的其他模组决定。
      */
     public static final String VANILLA = "vanilla";
 
-    /** Default delay for water, matching vanilla. */
+    /** 水的默认延迟，与原版一致。 */
     public static final int DEFAULT_WATER_DELAY = 5;
 
-    /** Default delay for lava in non-ultrawarm dimensions, matching vanilla. */
+    /** 岩浆在普通流速维度中的默认延迟，与原版一致。 */
     public static final int DEFAULT_LAVA_DELAY = 30;
 
-    /** Maximum base delay accepted by both fluid tick delay rules. */
+    /** 两条流体刻延迟规则允许的最大基础延迟。 */
     public static final int MAX_FLUID_TICK_DELAY = 72_000;
 
     private FluidTickDelayUtil() {
     }
 
     /**
-     * The three mutually exclusive states a fluid tick-delay rule value can
-     * resolve to. Exactly one mode is active per cached state; the factories in
-     * this class guarantee the mutual exclusion.
+     * 流体刻延迟规则值可解析为三种互斥状态。各工厂方法保证每个缓存状态仅启用一种模式。
      */
     public enum Mode {
         /**
-         * Freeze sentinel: flow scheduling is frozen. The cached
-         * {@link CachedDelayState#delay() delay} only retains the vanilla
-         * baseline for cache-structure compatibility; the actual keep-alive
-         * period is obtained at runtime by {@code FlowingFluidFreezeMixin}
-         * through {@code Fluid#getTickDelay}, not from this cache.
+         * 冻结模式会停止流体的流动调度。缓存中的 {@link CachedDelayState#delay() delay}
+         * 仅保留原版基准值以兼容缓存结构。实际续排周期由 {@code FlowingFluidFreezeMixin}
+         * 在运行时通过 {@code Fluid#getTickDelay} 获取。
          */
         FROZEN,
         /**
-         * Vanilla passthrough: the Mixin lets the vanilla {@code getTickDelay}
-         * body run untouched, so other mods hooking it also take effect.
+         * 原版模式下，Mixin 保留原版 {@code getTickDelay} 的执行流程，
+         * 其他模组对该方法的注入仍会生效。
          */
         VANILLA,
         /**
-         * Explicit numeric override: the Mixin forces the configured delay,
-         * shadowing vanilla and any other modification.
+         * 显式数值模式下，Mixin 强制使用配置的延迟，覆盖原版及其他模组的修改结果。
          */
         EXPLICIT
     }
 
     /**
-     * Immutable result of computing the cached state for one rule value.
+     * 单个规则值计算出的不可变缓存状态。
      *
-     * <p>{@code delay} is only consumed at runtime in {@link Mode#EXPLICIT}
-     * (the configured value forced by the tick-delay mixins). In
-     * {@link Mode#FROZEN} and {@link Mode#VANILLA} it merely retains the
-     * vanilla baseline for cache-structure compatibility and has no runtime
-     * consumer — under {@code freeze} the keep-alive period is obtained at
-     * runtime via {@code Fluid#getTickDelay} (see
-     * {@code FlowingFluidFreezeMixin}), not from this cached value.
+     * <p>仅在 {@link Mode#EXPLICIT} 下，流体刻延迟 Mixin 才会读取 {@code delay}
+     * 并强制使用配置值。{@link Mode#FROZEN} 和 {@link Mode#VANILLA} 下的延迟值
+     * 只为兼容缓存结构而保留原版基准。冻结时，{@code FlowingFluidFreezeMixin}
+     * 通过 {@code Fluid#getTickDelay} 获取实际续排周期。
      */
     public static final class CachedDelayState {
         private final Mode mode;
@@ -84,12 +74,12 @@ public final class FluidTickDelayUtil {
             return mode;
         }
 
-        /** @return {@code true} only when this state is the freeze sentinel. */
+        /** @return 仅在此状态为冻结模式时返回 {@code true} */
         public boolean frozen() {
             return mode == Mode.FROZEN;
         }
 
-        /** @return {@code true} only when this state is the vanilla passthrough. */
+        /** @return 仅在此状态为原版模式时返回 {@code true} */
         public boolean vanilla() {
             return mode == Mode.VANILLA;
         }
@@ -118,33 +108,31 @@ public final class FluidTickDelayUtil {
     }
 
     /**
-     * @return {@code true} if the rule value represents the freeze sentinel.
+     * @return 规则值表示冻结模式时返回 {@code true}
      */
     public static boolean isFrozen(String value) {
         return FREEZE.equals(value);
     }
 
     /**
-     * @return {@code true} if the rule value represents the vanilla passthrough sentinel.
+     * @return 规则值表示原版模式时返回 {@code true}
      */
     public static boolean isVanilla(String value) {
         return VANILLA.equals(value);
     }
 
     /**
-     * Parses a rule value into a positive integer delay.
+     * 将规则值解析为正整数延迟。
      *
-     * @return the parsed delay, or {@code null} if the value is not an integer
-     *         from 1 through {@link #MAX_FLUID_TICK_DELAY} (zero, negative,
-     *         decimal, non-numeric, empty, and out-of-range values are all
-     *         rejected).
+     * @return 解析得到的延迟。只接受 1 至 {@link #MAX_FLUID_TICK_DELAY} 的整数，
+     *         零、负数、小数、非数字、空值和越界值均返回 {@code null}
      */
     public static Integer parsePositiveDelayOrNull(String value) {
         if (value == null) {
             return null;
         }
         try {
-            // Use long to catch out-of-range inputs before narrowing.
+            // 先用 long 检查输入范围，再转换为较窄的类型。
             long parsed = Long.parseLong(value);
             if (parsed <= 0 || parsed > MAX_FLUID_TICK_DELAY) {
                 return null;
@@ -156,8 +144,8 @@ public final class FluidTickDelayUtil {
     }
 
     /**
-     * @return {@code true} if the value is a valid rule value ({@code freeze},
-     * {@code vanilla}, or an integer from 1 through {@link #MAX_FLUID_TICK_DELAY}).
+     * @return 有效规则值返回 {@code true}，包括 {@code freeze}、{@code vanilla}
+     *         和 1 至 {@link #MAX_FLUID_TICK_DELAY} 的整数
      */
     public static boolean isValidRuleValue(String value) {
         if (value == null || value.isEmpty()) {
@@ -170,15 +158,13 @@ public final class FluidTickDelayUtil {
     }
 
     /**
-     * Computes the cached state for a water rule value.
+     * 根据水的规则值计算缓存状态。
      *
-     * <p>When frozen, the delay is the vanilla default ({@link #DEFAULT_WATER_DELAY}).
-     * When the value is invalid, the vanilla passthrough is returned as the safe
-     * fallback (unknown values must not override vanilla).
+     * <p>冻结时记录原版默认延迟（{@link #DEFAULT_WATER_DELAY}）。
+     * 规则值无效时回退到原版模式，避免用未知值覆盖原版延迟。
      *
-     * @param value     the current rule string
-     * @return an immutable {@link CachedDelayState} that can be directly used to
-     *         update the volatile cache fields
+     * @param value 当前规则值字符串
+     * @return 可直接用于更新 volatile 缓存字段的不可变 {@link CachedDelayState}
      */
     public static CachedDelayState computeWaterState(String value) {
         if (isFrozen(value)) {
@@ -194,15 +180,13 @@ public final class FluidTickDelayUtil {
     }
 
     /**
-     * Computes the cached state for a lava rule value.
+     * 根据岩浆的规则值计算缓存状态。
      *
-     * <p>When frozen, the delay is the vanilla default ({@link #DEFAULT_LAVA_DELAY}).
-     * When the value is invalid, the vanilla passthrough is returned as the safe
-     * fallback (unknown values must not override vanilla).
+     * <p>冻结时记录原版默认延迟（{@link #DEFAULT_LAVA_DELAY}）。
+     * 规则值无效时回退到原版模式，避免用未知值覆盖原版延迟。
      *
-     * @param value     the current rule string
-     * @return an immutable {@link CachedDelayState} that can be directly used to
-     *         update the volatile cache fields
+     * @param value 当前规则值字符串
+     * @return 可直接用于更新 volatile 缓存字段的不可变 {@link CachedDelayState}
      */
     public static CachedDelayState computeLavaState(String value) {
         if (isFrozen(value)) {
@@ -218,13 +202,11 @@ public final class FluidTickDelayUtil {
     }
 
     /**
-     * Computes the effective lava flow delay for a dimension.
+     * 计算指定维度中岩浆流动的实际延迟。
      *
-     * @param configuredDelay the configured delay in game ticks
-     * @param ultrawarm       whether the current dimension is ultrawarm
-     *                        (or fast-lava in 26.x), where lava flows faster
-     * @return the effective delay; in ultrawarm dimensions the configured
-     *         delay is divided by 3 with a minimum of 1
+     * @param configuredDelay 配置的延迟，单位为游戏刻
+     * @param ultrawarm       当前维度是否加速岩浆流动（26.x 由 FAST_LAVA 决定）
+     * @return 实际延迟。岩浆加速维度中将配置的延迟除以 3，最小为 1
      */
     public static int getLavaDelay(int configuredDelay, boolean ultrawarm) {
         if (ultrawarm) {

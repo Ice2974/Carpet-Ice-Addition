@@ -11,7 +11,7 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.15.1' apply false
 }
 
-// Build-only schema/generator support. Canonical data is deliberately outside every runtime resource tree.
+// 仅用于构建时的结构校验和配置生成。权威数据位于所有运行时资源树之外。
 apply from: rootProject.file('gradle/mixin-registry.gradle')
 
 // preprocess 版本图：节点名 = 真实 Gradle project name = 真实 MC 版本号

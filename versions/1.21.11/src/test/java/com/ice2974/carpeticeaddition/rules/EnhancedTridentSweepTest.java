@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EnhancedTridentSweepTest {
 
-    // ---- isSignificantSegment ----
+    // ---- 判断线段是否有有效位移（isSignificantSegment）----
 
     @Test
     void zeroSegmentIsNotSignificant() {
@@ -202,7 +202,7 @@ class EnhancedTridentSweepTest {
                 0.0D, -1.0D, -1.0D, 1.0D, 1.0D, 1.0D) < 0.0D);
     }
 
-    // ---- compareHits ----
+    // ---- 比较命中顺序（compareHits）----
 
     @Test
     void groupZeroAlwaysSortsFirst() {

@@ -49,7 +49,7 @@ public final class CarpetIceAdditionTranslations {
         }
 
         try (JsonReader reader = new JsonReader(new InputStreamReader(stream, StandardCharsets.UTF_8.newDecoder()))) {
-            // Use JsonReader's default non-lenient mode; older Minecraft versions lack Gson's Strictness API.
+            // 使用 JsonReader 默认的非宽松模式，因为旧版 Minecraft 所用的 Gson 未提供 Strictness API。
             Map<String, String> translations = new HashMap<>();
             reader.beginObject();
             while (reader.hasNext()) {

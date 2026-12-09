@@ -16,7 +16,7 @@ import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import java.util.List;
 import java.util.Set;
 
-/** Shared crafting result scan; platform-specific extraction preserves existing error handling. */
+/** 共享合成结果扫描逻辑，各平台提取结果时沿用原有的错误处理。 */
 public final class CraftingRecipeConflictScanner {
     private CraftingRecipeConflictScanner() {}
 

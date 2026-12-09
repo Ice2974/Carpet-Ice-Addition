@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Zombie.class)
 public abstract class ZombieMobsSpawnWithoutSpearsMixin {
-    // A constant expression preserves the full selector during preprocessing.
+    // 使用常量表达式可在预处理时保留完整的选择器。
     @Inject(
             method = "finalizeSpawn(" + "Lnet/minecraft/world/level/ServerLevelAccessor;"
                     + "Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;"

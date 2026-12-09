@@ -9,7 +9,7 @@ import org.slf4j.LoggerFactory;
 
 
 /**
- * Detects conflicting external crafting recipes for craftableCoralBlocks.
+ * 检测与 craftableCoralBlocks 冲突的外部合成配方。
  */
 public final class CraftableCoralBlocksConflictDetector {
     private static final Logger LOGGER = LoggerFactory.getLogger("Carpet Ice Addition");

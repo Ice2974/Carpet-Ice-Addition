@@ -101,7 +101,7 @@ public final class PhantomSpawnWarningHelper {
                 }
             }
         } catch (Throwable ignored) {
-            // Keep running when server tick manager APIs are unavailable.
+            // 服务器刻管理器 API 不可用时继续运行。
         }
         Boolean carpet = isCarpetAccelerationActive();
         return Boolean.TRUE.equals(carpet);
@@ -127,7 +127,7 @@ public final class PhantomSpawnWarningHelper {
                     return false;
                 }
             } catch (Throwable ignored) {
-                // Safe downgrade: if internal symbols are unavailable on a platform, skip this detector.
+                // 平台缺少所需的内部符号时，跳过此检测器。
             }
         }
         return null;

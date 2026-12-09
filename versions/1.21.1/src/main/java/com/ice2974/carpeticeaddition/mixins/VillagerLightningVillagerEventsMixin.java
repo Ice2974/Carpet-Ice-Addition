@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** 1.21.1 creates a Witch manually instead of using MobEntity.convertTo. */
+/** 1.21.1 直接创建 Witch 实例，未调用 MobEntity.convertTo。 */
 @Mixin(Villager.class)
 public abstract class VillagerLightningVillagerEventsMixin {
     @Inject(method = "thunderHit", at = @At("HEAD"))

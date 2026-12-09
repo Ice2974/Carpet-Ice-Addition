@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
-/** Rebuilds a vanilla death message with the villager identity as its first argument, leaving translation to the client. */
+/** 以村民身份作为第一个参数重建原版死亡消息，由客户端完成翻译。 */
 final class VillagerDeathMessages {
     private VillagerDeathMessages() { }
 

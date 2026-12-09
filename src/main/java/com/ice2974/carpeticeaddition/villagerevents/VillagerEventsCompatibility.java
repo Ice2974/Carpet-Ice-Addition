@@ -5,7 +5,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Logger observation must never be able to abort vanilla entity processing. */
+/** 记录器观察事件时不得中断原版实体处理流程。 */
 public final class VillagerEventsCompatibility {
     private static final Logger LOGGER = LoggerFactory.getLogger("Carpet Ice Addition");
     private static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();

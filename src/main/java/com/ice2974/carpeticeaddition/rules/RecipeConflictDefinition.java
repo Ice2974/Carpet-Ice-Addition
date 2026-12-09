@@ -3,7 +3,7 @@ package com.ice2974.carpeticeaddition.rules;
 import java.util.List;
 import java.util.Set;
 
-/** Rule-owned conflict inputs. Lists retain duplicates until registration validation. */
+/** 规则提供的冲突检测输入。列表保留重复项以供注册校验。 */
 public record RecipeConflictDefinition(Type type, List<String> recipeIds, List<String> resultIds) {
     public enum Type { CRAFTING, STONECUTTING }
 

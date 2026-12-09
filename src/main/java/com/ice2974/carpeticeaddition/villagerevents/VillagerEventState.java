@@ -1,7 +1,7 @@
 //#if MC<260000
 package com.ice2974.carpeticeaddition.villagerevents;
 
-/** State is mixed into the source villager; it is never kept in a global conversion variable. */
+/** 通过 Mixin 将状态存入转化前的村民实体，避免使用全局转化变量。 */
 public interface VillagerEventState {
     void carpetIceAddition$beginDeath(VillagerEventSnapshot snapshot);
     VillagerEventSnapshot carpetIceAddition$deathSnapshot();

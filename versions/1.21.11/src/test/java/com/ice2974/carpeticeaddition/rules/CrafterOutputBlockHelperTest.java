@@ -180,8 +180,8 @@ class CrafterOutputBlockHelperTest {
             assertTrue(ItemStack.matches(outputValues.get(index), outputs.get(index)), "prediction changed its input");
         }
 
-        // CrafterBlock delivers to crafters one item at a time. Use vanilla's real
-        // insertion and admission methods as the oracle, after checking read-only behavior.
+        // CrafterBlock 每次只向合成器送入一个物品。先检查只读行为，再用原版实际的
+        // 插入方法与接纳判断作为预期结果的依据。
         boolean accepted = true;
         for (ItemStack output : outputs) {
             if (target instanceof CrafterBlockEntity || output.getCount() > target.getMaxStackSize(output)) {

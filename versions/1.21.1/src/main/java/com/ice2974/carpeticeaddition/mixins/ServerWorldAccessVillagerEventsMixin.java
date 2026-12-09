@@ -10,10 +10,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * {@code ServerWorldAccess.spawnEntityAndPassengers} delegates through an invokedynamic
- * lambda in 1.21.1, so it contains no redirectable spawn invocation. Observe the concrete
- * {@link ServerLevel#addFreshEntity(Entity)} result instead; the conversion scope filters by
- * exact root-Witch identity.
+ * 1.21.1 的 {@code ServerWorldAccess.spawnEntityAndPassengers} 通过 invokedynamic
+ * 调度 lambda，因此没有可重定向的实体生成调用。此处观察实际执行的
+ * {@link ServerLevel#addFreshEntity(Entity)} 的返回值，转化作用域仅匹配
+ * 作为根实体的同一个女巫实例。
  */
 @Mixin(ServerLevel.class)
 public abstract class ServerWorldAccessVillagerEventsMixin {

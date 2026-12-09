@@ -445,7 +445,7 @@ public final class MachineStatusCommand {
     }
 
     private static LevelChunk getLoadedChunk(ServerLevel world, BlockPos pos) {
-        // A FULL ticket does not mean the chunk future has completed. Never wait or create tickets here.
+        // 存在 FULL 加载票据时，区块的异步结果仍可能尚未完成。此处禁止等待或创建票据。
         return world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
     }
 

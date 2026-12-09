@@ -1,8 +1,8 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
-// Canonical Mixin registry schema, predicate expansion and deterministic ordering.
-// This file is build logic only; the canonical data lives in gradle/mixins/registry.json.
+// 定义 Mixin 权威注册表的结构、谓词展开和确定性排序。
+// 此文件只包含构建逻辑，权威数据位于 gradle/mixins/registry.json。
 def assertExactKeys = { Map value, Set<String> allowed, String label ->
     def unknown = value.keySet().collect { it.toString() } as Set
     unknown.removeAll(allowed)

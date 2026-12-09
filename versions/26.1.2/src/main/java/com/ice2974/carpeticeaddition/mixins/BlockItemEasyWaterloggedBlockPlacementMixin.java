@@ -21,7 +21,7 @@ public abstract class BlockItemEasyWaterloggedBlockPlacementMixin {
     @Unique
     private static final ThreadLocal<BlockPlaceContext> CARPET_ICE_ADDITION$PLACEMENT_CONTEXT = new ThreadLocal<>();
 
-    // A constant expression preserves the full selector during preprocessing.
+    // 使用常量表达式可在预处理时保留完整的选择器。
     @Inject(
             method = "placeBlock(" + "Lnet/minecraft/world/item/context/BlockPlaceContext;"
                     + "Lnet/minecraft/world/level/block/state/BlockState;)Z",

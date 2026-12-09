@@ -75,7 +75,7 @@ public abstract class BrainProviderTradingOptimizationMixin {
                 || !access.carpetIceAddition$isTradingOptimizationBaked()) {
             return original.call(memoryTypes, sensorTypes, activities, memories, random);
         }
-        // These memories are accessed by Villager itself, outside the trimmed activity packages.
+        // Villager 自身也会在精简后的活动包之外访问这些记忆。
         Collection<? extends MemoryModuleType<?>> preserved = ImmutableList.<MemoryModuleType<?>>builder()
                 .addAll(memoryTypes)
                 .add(MemoryModuleType.LAST_SLEPT, MemoryModuleType.LAST_WOKEN,
