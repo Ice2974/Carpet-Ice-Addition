@@ -1,4 +1,3 @@
-//#if MC<260000
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.rules.IronGolemSkipMarked;
@@ -12,11 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * ironGolemSpawningOptimization 规则（MC 1.21.x）：多 tick 行为启动否决与标记载体。
- * tryStarting 为 public final，Brain 与 CompositeTask 对具体子类实例的调用都会经过此处。
- * 只否决 STOPPED 任务的启动尝试，绝不干预已 RUNNING 任务的 tick / stop。
- */
+/** 铁傀儡生成优化的多刻行为启动检查，仅在原版行为将要启动时执行。 */
 @Mixin(Behavior.class)
 public abstract class BehaviorIronGolemOptimizationMixin implements IronGolemSkipMarked {
 
@@ -40,4 +35,3 @@ public abstract class BehaviorIronGolemOptimizationMixin implements IronGolemSki
         }
     }
 }
-//#endif

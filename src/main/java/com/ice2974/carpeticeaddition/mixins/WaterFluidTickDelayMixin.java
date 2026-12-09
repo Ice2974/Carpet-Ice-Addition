@@ -1,4 +1,3 @@
-//#if MC<260000
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
@@ -27,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class WaterFluidTickDelayMixin {
 
     @Inject(method = "getTickDelay", at = @At("HEAD"), cancellable = true)
-    private void carpetIceAddition$waterTickRate(LevelReader world, CallbackInfoReturnable<Integer> cir) {
+    private void carpetIceAddition$waterTickRate(LevelReader level, CallbackInfoReturnable<Integer> cir) {
         Fluid self = (Fluid) (Object) this;
         if (self != Fluids.WATER && self != Fluids.FLOWING_WATER) {
             return;
@@ -41,4 +40,3 @@ public abstract class WaterFluidTickDelayMixin {
         cir.setReturnValue(CarpetIceAdditionFluidSettings.waterDelay);
     }
 }
-//#endif

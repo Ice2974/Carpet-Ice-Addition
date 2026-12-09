@@ -1,4 +1,4 @@
-//#if MC<260000
+//#if MC>=12103
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;

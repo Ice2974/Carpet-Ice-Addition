@@ -134,15 +134,17 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
 
     @Override public void registerLoggers() { VillagerEventsLogger.register(); }
 
+//#if MC<260000
     @Override
     public void onTick(MinecraftServer server) {
         // 1.21.1–1.21.8 原版维度活跃判定不含自定义票据，空维度 300 tick 后会冻结方块实体刻，
         // 需要对实际持有弱加载票据的维度清零 emptyTime；1.21.9+ 由票据 KEEP_DIMENSION_ACTIVE
         // 标志位交由原版 hasActiveTickets 处理，不再额外调用
         //#if MC<12109
-        //$$        WeakloadManager.onServerTick(server);
+//$$        WeakloadManager.onServerTick(server);
         //#endif
     }
+//#endif
 
     @Override
     public void onPlayerLoggedIn(ServerPlayer player) {

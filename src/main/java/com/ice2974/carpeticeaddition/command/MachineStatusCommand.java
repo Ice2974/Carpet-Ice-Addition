@@ -15,8 +15,6 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,12 +34,16 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+//#if MC<260000
 import net.minecraft.world.level.block.state.properties.Property;
+//#endif
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+//#if MC<260000
 import java.util.Map;
+//#endif
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -72,17 +74,13 @@ public final class MachineStatusCommand {
         dispatcher.register(literal("machineStatus")
                 .requires(MachineStatusCommand::canUseMachineStatus)
                 .then(literal("add")
-                        .then(argument("dimension", IdentifierArgument.id())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
-                                        context.getSource().getServer().levelKeys().stream().map(ResourceKey::identifier),
-                                        builder
-                                ))
+                        .then(CommandDimensionArgument.dimension()
                                 .then(argument("pos", BlockPosArgument.blockPos())
                                         .then(argument("name", StringArgumentType.string())
                                                 .suggests(MachineStatusCommand::suggestUnusedMachineNames)
                                                 .executes(context -> addMachine(
                                                         context,
-                                                        IdentifierArgument.getId(context, "dimension"),
+                                                        CommandDimensionArgument.getDimensionId(context),
                                                         BlockPosArgument.getBlockPos(context, "pos"),
                                                         validateMachineName(StringArgumentType.getString(context, "name"))
                                                 ))))))
@@ -113,16 +111,12 @@ public final class MachineStatusCommand {
                 .then(literal("move")
                         .then(argument("name", StringArgumentType.string())
                                 .suggests(MachineStatusCommand::suggestMachineNames)
-                                .then(argument("dimension", IdentifierArgument.id())
-                                        .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
-                                                context.getSource().getServer().levelKeys().stream().map(ResourceKey::identifier),
-                                                builder
-                                        ))
+                                .then(CommandDimensionArgument.dimension()
                                         .then(argument("pos", BlockPosArgument.blockPos())
                                                 .executes(context -> moveMachine(
                                                         context,
                                                         validateMachineName(StringArgumentType.getString(context, "name")),
-                                                        IdentifierArgument.getId(context, "dimension"),
+                                                        CommandDimensionArgument.getDimensionId(context),
                                                         BlockPosArgument.getBlockPos(context, "pos")
                                                 ))))))
                 .then(literal("list")
@@ -516,17 +510,25 @@ public final class MachineStatusCommand {
 
     private static String serializeBlockState(BlockState state) {
         String blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+//#if MC<260000
         String properties = state.getValues().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(Comparator.comparing(Property::getName)))
                 .map(entry -> entry.getKey().getName() + "=" + propertyValueName(entry.getKey(), entry.getValue()))
+//#else
+//$$         String properties = state.getValues()
+//$$                 .sorted(Comparator.comparing(value -> value.property().getName()))
+//$$                 .map(value -> value.property().getName() + "=" + value.valueName())
+//#endif
                 .collect(Collectors.joining(","));
         return properties.isEmpty() ? blockId : blockId + "[" + properties + "]";
     }
 
+//#if MC<260000
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static String propertyValueName(Property property, Comparable value) {
         return property.getName(value);
     }
+//#endif
 
     private static Component formatMachineLine(MachineRecord record, MachineStatusKind kind) {
         MutableComponent line = Component.empty();

@@ -1,3 +1,4 @@
+//#if MC>=12103
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.CarpetIceAdditionMod;
@@ -80,3 +81,4 @@ public abstract class EnchantedGoldenAppleEffectRollbackMixin {
         return instance;
     }
 }
+//#endif

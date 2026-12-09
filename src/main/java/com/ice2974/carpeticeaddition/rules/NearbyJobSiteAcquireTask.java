@@ -15,7 +15,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 近距离工作站认领与 POTENTIAL_JOB_SITE 清理任务（MC 1.21.5 ~ 1.21.11，RegistryEntry 职业参数时代）。
+ * 近距离工作站认领与 POTENTIAL_JOB_SITE 清理任务。
  * villagerTradingOptimization 的无寻路职业链入口，不以 POTENTIAL_JOB_SITE 缺失作为任务级门控：
  * - POTENTIAL_JOB_SITE 缺失且 JOB_SITE 缺失（村民失站或失业）时，按原版 FindPointOfInterestTask 的
  *   20~40 tick 随机周期，在补货判定距离（调用与 VillagerWorkTask 相同的 BlockPos.isWithinDistance(Vec3d, double)，
@@ -47,11 +47,19 @@ public class NearbyJobSiteAcquireTask extends Behavior<Villager> {
     private final Predicate<Holder<PoiType>> heldWorkstationPredicate;
     private long nextCheckTime;
 
+//#if MC>=12105
     public NearbyJobSiteAcquireTask(Holder<VillagerProfession> profession) {
         super(ImmutableMap.of());
         this.workstationPredicate = profession.value().acquirableJobSite();
         this.heldWorkstationPredicate = profession.value().heldJobSite();
     }
+//#else
+//$$     public NearbyJobSiteAcquireTask(VillagerProfession profession) {
+//$$         super(ImmutableMap.of());
+//$$         this.workstationPredicate = profession.acquirableJobSite();
+//$$         this.heldWorkstationPredicate = profession.heldJobSite();
+//$$     }
+//#endif
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel world, Villager entity) {
@@ -76,7 +84,7 @@ public class NearbyJobSiteAcquireTask extends Behavior<Villager> {
         if (entity.getBrain().hasMemoryValue(MemoryModuleType.JOB_SITE)) {
             return;
         }
-        Vec3 entityPos = new Vec3(entity.getX(), entity.getY(), entity.getZ());
+        Vec3 entityPos = villagerPosition(entity);
         PoiManager poiStorage = world.getPoiManager();
         poiStorage.findAllClosestFirstWithType(
                         this.workstationPredicate, pos -> true, entity.blockPosition(), 2, PoiManager.Occupancy.HAS_SPACE)
@@ -100,12 +108,24 @@ public class NearbyJobSiteAcquireTask extends Behavior<Villager> {
                 });
     }
 
+    private static Vec3 villagerPosition(Villager entity) {
+//#if MC>=12105 && MC<260000
+        return new Vec3(entity.getX(), entity.getY(), entity.getZ());
+//#else
+//$$        return entity.position();
+//#endif
+    }
+
     private void cleanUpDisplacedPotentialSite(ServerLevel world, Villager entity) {
-        Vec3 entityPos = new Vec3(entity.getX(), entity.getY(), entity.getZ());
+        Vec3 entityPos = villagerPosition(entity);
         entity.getBrain()
                 .getMemory(MemoryModuleType.POTENTIAL_JOB_SITE)
                 .filter(pos -> pos.dimension() != world.dimension()
+//#if MC<260300
                         || (!pos.pos().closerToCenterThan(entityPos, CONVERSION_DISTANCE) && !entity.assignProfessionWhenSpawned()))
+//#else
+//$$                         || !pos.pos().closerToCenterThan(entityPos, CONVERSION_DISTANCE))
+//#endif
                 .ifPresent(pos -> {
                     entity.releasePoi(MemoryModuleType.POTENTIAL_JOB_SITE);
                     entity.getBrain().eraseMemory(MemoryModuleType.POTENTIAL_JOB_SITE);

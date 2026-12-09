@@ -2,15 +2,16 @@ package com.ice2974.carpeticeaddition.rules;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+//#if MC>=12103
 import net.minecraft.util.context.ContextMap;
+//#else
+//$$ import net.minecraft.core.HolderLookup;
+//#endif
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.display.RecipeDisplay;
-import net.minecraft.world.item.crafting.display.SlotDisplay;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -20,7 +21,11 @@ public final class StonecuttingRecipeConflictScanner {
     private static final Set<RecipeConflictDefinition> UNRESOLVABLE_RECIPE_WARNED = ConcurrentHashMap.newKeySet();
     private StonecuttingRecipeConflictScanner() {}
 
+//#if MC>=12103
     public static boolean hasConflictingResult(Recipe<?> recipe, String recipeId, ContextMap ctx, RecipeConflictDefinition definition, Set<String> targets) {
+//#else
+//$$     public static boolean hasConflictingResult(Recipe<?> recipe, String recipeId, HolderLookup.Provider ctx, RecipeConflictDefinition definition, Set<String> targets) {
+//#endif
         if (!RecipeConflictScanner.matchesType(definition, recipe.getType())) {
             return false;
         }
@@ -50,42 +55,19 @@ public final class StonecuttingRecipeConflictScanner {
     record Resolution(java.util.List<ItemStack> stacks, boolean sawFailure, Throwable firstFailure) {
     }
 
-    /** 汇总配方全部 display 解析出的非空结果栈；单条 display 异常只跳过自身，但记录失败信号。 */
+//#if MC>=12103
     static Resolution resolveResultStacks(Recipe<?> recipe, ContextMap ctx) {
-        java.util.List<ItemStack> results = new ArrayList<>();
-        Throwable firstFailure = null;
-        try {
-            java.util.List<RecipeDisplay> displays = recipe.display();
-            if (displays == null) {
-                return new Resolution(results, false, null);
-            }
-            for (RecipeDisplay display : displays) {
-                try {
-                    SlotDisplay resultDisplay = display.result();
-                    if (resultDisplay == null) {
-                        continue;
-                    }
-                    java.util.List<ItemStack> resolved = resultDisplay.resolveForStacks(ctx);
-                    if (resolved == null) {
-                        continue;
-                    }
-                    for (ItemStack stack : resolved) {
-                        if (stack != null && !stack.isEmpty()) {
-                            results.add(stack);
-                        }
-                    }
-                } catch (Throwable failure) {
-                    // 跳过无法解析的 display，但保留失败信号（fail-closed 判定依据）
-                    if (firstFailure == null) {
-                        firstFailure = failure;
-                    }
-                }
-            }
-        } catch (Throwable failure) {
-            // 无法提取 display 列表的配方：整体视为解析失败
-            return new Resolution(java.util.List.of(), true, failure);
-        }
-        return new Resolution(results, firstFailure != null, firstFailure);
+        return DisplayedRecipeResults.resolveStonecuttingResults(recipe, ctx);
     }
-
+//#else
+//$$    static Resolution resolveResultStacks(Recipe<?> recipe, HolderLookup.Provider ctx) {
+//$$        ItemStack result;
+//$$        try {
+//$$            result = recipe.getResultItem(ctx);
+//$$        } catch (Throwable failure) {
+//$$            return new Resolution(java.util.List.of(), true, failure);
+//$$        }
+//$$        return new Resolution(result == null || result.isEmpty() ? java.util.List.of() : java.util.List.of(result), false, null);
+//$$    }
+//#endif
 }

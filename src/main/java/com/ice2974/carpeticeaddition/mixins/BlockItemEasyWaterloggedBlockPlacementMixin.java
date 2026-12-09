@@ -1,4 +1,3 @@
-//#if MC<260000
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.CarpetIceAdditionMod;
@@ -24,13 +23,23 @@ public abstract class BlockItemEasyWaterloggedBlockPlacementMixin {
     @Unique
     private static final ThreadLocal<BlockPlaceContext> CARPET_ICE_ADDITION$PLACEMENT_CONTEXT = new ThreadLocal<>();
 
+//#if MC<260000
     @Inject(method = "placeBlock(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/state/BlockState;)Z", at = @At("HEAD"))
+//#else
+//$$     @Inject(method = "placeBlock(" + "Lnet/minecraft/world/item/context/BlockPlaceContext;"
+//$$                     + "Lnet/minecraft/world/level/block/state/BlockState;)Z", at = @At("HEAD"))
+//#endif
     private void carpetIceAddition$cachePlacementContext(BlockPlaceContext context, BlockState state, CallbackInfoReturnable<Boolean> cir) {
         CARPET_ICE_ADDITION$PLACEMENT_CONTEXT.set(context);
     }
 
     @ModifyArg(
+//#if MC<260000
             method = "placeBlock(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+//#else
+//$$             method = "placeBlock(" + "Lnet/minecraft/world/item/context/BlockPlaceContext;"
+//$$                     + "Lnet/minecraft/world/level/block/state/BlockState;)Z",
+//#endif
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/level/Level;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"
@@ -70,9 +79,13 @@ public abstract class BlockItemEasyWaterloggedBlockPlacementMixin {
         }
     }
 
+//#if MC<260000
     @Inject(method = "placeBlock(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/state/BlockState;)Z", at = @At("RETURN"))
+//#else
+//$$     @Inject(method = "placeBlock(" + "Lnet/minecraft/world/item/context/BlockPlaceContext;"
+//$$                     + "Lnet/minecraft/world/level/block/state/BlockState;)Z", at = @At("RETURN"))
+//#endif
     private void carpetIceAddition$clearPlacementContext(BlockPlaceContext context, BlockState state, CallbackInfoReturnable<Boolean> cir) {
         CARPET_ICE_ADDITION$PLACEMENT_CONTEXT.remove();
     }
 }
-//#endif

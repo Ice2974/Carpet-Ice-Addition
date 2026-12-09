@@ -1,4 +1,3 @@
-//#if MC<260000
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.rules.IronGolemVillagerOptimizationHooks;
@@ -10,18 +9,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * ironGolemSpawningOptimization 规则（MC 1.21.x）：LoseJobOnSiteLossTask 工厂标记。
- * 纯工厂 holder（create 返回匿名 SingleTickTask），不能进类名单。
- * 该任务属于 CORE 的职业链（失去工作站时失业重置），与铁傀儡生成链无关；
- * 类名与 create() 签名在 1.21.1-1.21.11 全版本稳定。
- */
+/** 标记村民失去工作站后的职业重置行为，供铁傀儡生成优化按需跳过。 */
 @Mixin(ResetProfession.class)
 public abstract class ResetProfessionIronGolemOptimizationMixin {
 
     @Inject(method = "create", at = @At("RETURN"))
     private static void carpetIceAddition$markForIronGolemOptimization(CallbackInfoReturnable<BehaviorControl<Villager>> cir) {
+//#if MC<260000
         IronGolemVillagerOptimizationHooks.markTaskInstance(cir.getReturnValue(), "LoseJobOnSiteLossTask.create");
+//#else
+//$$         IronGolemVillagerOptimizationHooks.markTaskInstance(cir.getReturnValue(), "ResetProfession.create");
+//#endif
     }
 }
-//#endif

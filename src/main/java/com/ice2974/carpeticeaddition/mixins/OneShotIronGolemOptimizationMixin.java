@@ -1,4 +1,3 @@
-//#if MC<260000
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.rules.IronGolemSkipMarked;
@@ -12,11 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * ironGolemSpawningOptimization 规则（MC 1.21.x）：单 tick 行为启动否决与标记载体。
- * 各工厂方法（TaskTriggerer 等）返回的匿名 SingleTickTask 子类共享此处唯一的
- * final tryStarting 实现，是工厂类任务唯一的运行时识别载体。
- */
+/** 铁傀儡生成优化的单刻行为触发检查，仅在原版行为将要启动时执行。 */
 @Mixin(OneShot.class)
 public abstract class OneShotIronGolemOptimizationMixin implements IronGolemSkipMarked {
 
@@ -40,4 +35,3 @@ public abstract class OneShotIronGolemOptimizationMixin implements IronGolemSkip
         }
     }
 }
-//#endif

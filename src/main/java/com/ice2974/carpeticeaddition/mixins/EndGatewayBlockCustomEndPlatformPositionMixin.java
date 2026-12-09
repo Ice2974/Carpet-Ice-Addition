@@ -16,15 +16,27 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EndGatewayBlock;
 import net.minecraft.world.level.block.entity.TheEndGatewayBlockEntity;
 import net.minecraft.world.level.levelgen.feature.EndPlatformFeature;
+//#if MC>=12103
 import net.minecraft.world.level.portal.TeleportTransition;
+//#else
+//$$ import net.minecraft.world.level.portal.DimensionTransition;
+//#endif
 import net.minecraft.world.phys.Vec3;
 
 @Mixin(EndGatewayBlock.class)
 public abstract class EndGatewayBlockCustomEndPlatformPositionMixin {
     @Inject(method = "getPortalDestination", at = @At("RETURN"), cancellable = true)
+//#if MC>=12103
     private void carpetIceAddition$customEndPlatformPosition(ServerLevel world, Entity entity, BlockPos pos, CallbackInfoReturnable<TeleportTransition> cir) {
+//#else
+//$$     private void carpetIceAddition$customEndPlatformPosition(ServerLevel world, Entity entity, BlockPos pos, CallbackInfoReturnable<DimensionTransition> cir) {
+//#endif
         try {
+//#if MC>=12103
             TeleportTransition originalTransition = cir.getReturnValue();
+//#else
+//$$             DimensionTransition originalTransition = cir.getReturnValue();
+//#endif
             if (originalTransition == null || world.dimension() != Level.END) {
                 return;
             }
@@ -52,7 +64,19 @@ public abstract class EndGatewayBlockCustomEndPlatformPositionMixin {
 
             Vec3 arrivalPos = Vec3.atBottomCenterOf(platformCenter.above());
             EndPlatformFeature.createEndPlatform(world, platformCenter, true);
+//#if MC>=12103
             cir.setReturnValue(originalTransition.withPosition(arrivalPos));
+//#else
+//$$             cir.setReturnValue(new DimensionTransition(
+//$$                     originalTransition.newLevel(),
+//$$                     arrivalPos,
+//$$                     originalTransition.speed(),
+//$$                     originalTransition.yRot(),
+//$$                     originalTransition.xRot(),
+//$$                     originalTransition.missingRespawnBlock(),
+//$$                     originalTransition.postDimensionTransition()
+//$$             ));
+//#endif
         } catch (Throwable throwable) {
             CustomEndPlatformPositionHelper.reportCompatibilityIssue(throwable);
         }

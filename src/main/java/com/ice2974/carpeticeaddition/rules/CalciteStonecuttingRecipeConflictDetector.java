@@ -6,8 +6,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+//#if MC>=12103
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.context.ContextMap;
+//#else
+//$$ import net.minecraft.core.HolderLookup;
+//#endif
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -15,15 +19,17 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
+//#if MC>=12103
 import net.minecraft.world.item.crafting.SingleItemRecipe;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+//#endif
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Set;
 
 /**
- * {@code calciteStonecuttingRecipe} 的冲突检测器（1.21.3 ~ 26.3）。
+ * {@code calciteStonecuttingRecipe} 的冲突检测器。
  *
  * <p>判定四条（任一成立即冲突）：
  * <ol>
@@ -52,22 +58,28 @@ public final class CalciteStonecuttingRecipeConflictDetector {
         if (server == null) {
             return false;
         }
+//#if MC>=12103
         ServerLevel level = server.overworld();
         if (level == null) {
             return false;
         }
+//#endif
         RecipeManager manager = server.getRecipeManager();
+//#if MC>=12103
         ContextMap ctx = SlotDisplayContext.fromLevel(level);
+//#else
+//$$         HolderLookup.Provider ctx = server.registryAccess();
+//#endif
         RecipeConflictDefinition definition = CalciteStonecuttingRecipeData.CONFLICT;
         Set<String> targets = definition.targets();
 
         boolean[] ownPresent = {false};
         boolean[] ownAcceptable = {false};
         boolean conflict = RecipeConflictScanner.scan(manager.getRecipes(), definition,
-                holder -> true, holder -> holder.id().identifier().toString(), holder -> {
+                holder -> true, CalciteStonecuttingRecipeConflictDetector::recipeId, holder -> {
                     ownPresent[0] = true;
                     ownAcceptable[0] = isOwnRecipeAcceptable(holder.value(), ctx);
-                }, holder -> hasConflictingResult(holder.value(), holder.id().identifier().toString(), ctx, targets));
+                }, holder -> hasConflictingResult(holder.value(), recipeId(holder), ctx, targets));
         if (conflict) return true;
 
         // 2) 同 id 内容不符：被外部数据包覆盖成别的内容
@@ -92,18 +104,34 @@ public final class CalciteStonecuttingRecipeConflictDetector {
         return false;
     }
 
+    private static String recipeId(RecipeHolder<?> holder) {
+//#if MC>=12103
+        return holder.id().identifier().toString();
+//#else
+//$$        return holder.id().toString();
+//#endif
+    }
+
     /**
      * 异 id 配方是否产出目标物品（包私有以供单测直接驱动）。
      *
      * <p>fail-closed：切石配方的产物解析抛异常时计为冲突——「无法判定」不得等同于「无冲突」，
      * 与本模组自身配方向的保守方向对称。display 为 null / 解析结果为空不计为冲突（合法场景）。
      */
+//#if MC>=12103
     static boolean hasConflictingResult(Recipe<?> recipe, String recipeId, ContextMap ctx, Set<String> targets) {
+//#else
+//$$     static boolean hasConflictingResult(Recipe<?> recipe, String recipeId, HolderLookup.Provider ctx, Set<String> targets) {
+//#endif
         return StonecuttingRecipeConflictScanner.hasConflictingResult(recipe, recipeId, ctx, CalciteStonecuttingRecipeData.CONFLICT, targets);
     }
 
     /** 本模组配方 id 的内容是否符合规则承诺：切石类型 + 恰好 1 个方解石 + 原料接受滴水石块。 */
+//#if MC>=12103
     private static boolean isOwnRecipeAcceptable(Recipe<?> recipe, ContextMap ctx) {
+//#else
+//$$     private static boolean isOwnRecipeAcceptable(Recipe<?> recipe, HolderLookup.Provider ctx) {
+//#endif
         boolean stonecuttingType = recipe.getType() == RecipeType.STONECUTTING;
         java.util.List<ItemStack> results = StonecuttingRecipeConflictScanner.resolveResultStacks(recipe, ctx).stacks();
         if (results.size() != 1) {
@@ -120,11 +148,21 @@ public final class CalciteStonecuttingRecipeConflictDetector {
 
     /** 原料是否接受滴水石块（覆盖「原料被改、类型与产物不变」的覆盖场景）。 */
     private static boolean acceptsDripstone(Recipe<?> recipe) {
+//#if MC>=12103
         if (!(recipe instanceof SingleItemRecipe singleItemRecipe)) {
             return false;
         }
+//#endif
         try {
+//#if MC>=12103
             Ingredient ingredient = singleItemRecipe.input();
+//#else
+//$$             var ingredients = recipe.getIngredients();
+//$$             if (ingredients.isEmpty()) {
+//$$                 return false;
+//$$             }
+//$$             Ingredient ingredient = ingredients.get(0);
+//#endif
             return ingredient != null && ingredient.test(new ItemStack(Items.DRIPSTONE_BLOCK));
         } catch (Throwable ignored) {
             return false;
@@ -142,11 +180,15 @@ public final class CalciteStonecuttingRecipeConflictDetector {
             return false;
         }
         try {
+//#if MC>=12103
             ServerLevel level = server.overworld();
             if (level == null) {
                 return false;
             }
             return isOwnRecipeAcceptable(holder.value(), SlotDisplayContext.fromLevel(level));
+//#else
+//$$             return isOwnRecipeAcceptable(holder.value(), server.registryAccess());
+//#endif
         } catch (Throwable ignored) {
             return false;
         }
@@ -160,9 +202,14 @@ public final class CalciteStonecuttingRecipeConflictDetector {
      * 调用方（静默点）会在之后执行菜单同步——直接字段写不触发 observer，不能依赖 observer 同步。
      */
     public static void recomputeAndNotify(MinecraftServer server) {
+//#if MC>=12103
         RecipeConflictLock.Detection result = server == null || server.overworld() == null
                 ? RecipeConflictLock.Detection.UNDETERMINED
                 : (detectConflict(server) ? RecipeConflictLock.Detection.CONFLICT : RecipeConflictLock.Detection.NO_CONFLICT);
+//#else
+//$$         RecipeConflictLock.Detection result = detectConflict(server)
+//$$                 ? RecipeConflictLock.Detection.CONFLICT : RecipeConflictLock.Detection.NO_CONFLICT;
+//#endif
         RecipeConflictLock.Transition transition = CalciteStonecuttingRecipeState.LOCK.apply(result,
                 () -> CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe, value -> CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe = value);
         if (transition == RecipeConflictLock.Transition.LOCKED) {

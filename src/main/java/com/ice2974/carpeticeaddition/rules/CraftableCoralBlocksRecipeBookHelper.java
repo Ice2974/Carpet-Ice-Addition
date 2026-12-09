@@ -25,7 +25,11 @@ public final class CraftableCoralBlocksRecipeBookHelper {
         Map<String, RecipeHolder<?>> byId = new HashMap<>();
         RecipeManager manager = server.getRecipeManager();
         for (RecipeHolder<?> entry : manager.getRecipes()) {
+//#if MC>=12103
             Identifier id = entry.id().identifier();
+//#else
+//$$             ResourceLocation id = entry.id();
+//#endif
             if (CraftableCoralBlocksRecipes.isCoralRecipe(id.getNamespace(), id.getPath())) {
                 byId.put(id.toString(), entry);
             }
@@ -47,8 +51,16 @@ public final class CraftableCoralBlocksRecipeBookHelper {
         if (CraftableCoralBlocksSettings.effective()) {
             player.awardRecipes(recipes);
         } else {
-            player.resetRecipes(recipes);
+            removeRecipes(player, recipes);
         }
+    }
+
+    private static void removeRecipes(ServerPlayer player, List<RecipeHolder<?>> recipes) {
+//#if MC<260000
+        player.resetRecipes(recipes);
+//#else
+//$$        player.getRecipeBook().removeRecipes(recipes, player);
+//#endif
     }
 
     private static void syncPlayers(MinecraftServer server) {
@@ -66,7 +78,7 @@ public final class CraftableCoralBlocksRecipeBookHelper {
         List<RecipeHolder<?>> recipes = findCurrentRecipes(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!recipes.isEmpty()) {
-                player.resetRecipes(recipes);
+                removeRecipes(player, recipes);
             }
             CraftingRefresherDispatcher.refreshOpenCraftingMenu(player);
         }

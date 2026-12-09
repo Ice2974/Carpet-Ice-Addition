@@ -1,4 +1,3 @@
-//#if MC<260000
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
@@ -14,7 +13,11 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 public abstract class ServerGamePacketListenerImplDisableIllegalTextCharacterCheckMixin {
 
     @ModifyArg(
+//#if MC<260000
             method = "handleSignUpdate(Lnet/minecraft/network/protocol/game/ServerboundSignUpdatePacket;)V",
+//#else
+//$$             method = "handleSignUpdate(" + "Lnet/minecraft/network/protocol/game/ServerboundSignUpdatePacket;)V",
+//#endif
             at = @At(
                     value = "INVOKE",
                     target = "Ljava/util/stream/Stream;map(Ljava/util/function/Function;)Ljava/util/stream/Stream;",
@@ -43,4 +46,3 @@ public abstract class ServerGamePacketListenerImplDisableIllegalTextCharacterChe
         return formatter;
     }
 }
-//#endif

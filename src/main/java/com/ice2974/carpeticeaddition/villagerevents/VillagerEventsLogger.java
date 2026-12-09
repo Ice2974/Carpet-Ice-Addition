@@ -1,4 +1,3 @@
-//#if MC<260000
 package com.ice2974.carpeticeaddition.villagerevents;
 
 import carpet.logging.Logger;
@@ -17,7 +16,11 @@ public final class VillagerEventsLogger {
             logger = new Logger(VillagerEventsLogger.class.getField("__villagerEvents"), "villagerEvents", "all", OPTIONS, true);
             LoggerRegistry.registerLogger("villagerEvents", logger);
         } catch (ReflectiveOperationException exception) {
+//#if MC<260000
             throw new IllegalStateException("Unable to register villagerEvents logger", exception);
+//#else
+//$$             throw new IllegalStateException(exception);
+//#endif
         }
     }
 
@@ -28,4 +31,3 @@ public final class VillagerEventsLogger {
         logger.log(option -> ("all".equals(option) || event.equals(option)) ? new Component[]{message} : null);
     }
 }
-//#endif

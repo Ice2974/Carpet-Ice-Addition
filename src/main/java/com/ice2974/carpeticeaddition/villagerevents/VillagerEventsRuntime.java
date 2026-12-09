@@ -1,8 +1,9 @@
-//#if MC<260000
 package com.ice2974.carpeticeaddition.villagerevents;
 
 import com.ice2974.carpeticeaddition.translation.TranslationFormatUtil;
+//#if MC<260000
 import net.minecraft.core.BlockPos;
+//#endif
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -25,9 +26,17 @@ public final class VillagerEventsRuntime {
     }
 
     public static VillagerEventSnapshot snapshot(Villager villager, Component death) {
+//#if MC<260000
         BlockPos pos = villager.blockPosition();
+//#endif
         Component identity = VillagerIdentity.create(villager);
-        return new VillagerEventSnapshot(SEQUENCE.incrementAndGet(), VillagerDimension121.id(villager), pos.getX(), pos.getY(), pos.getZ(), identity, death);
+//#if MC<260000
+        return new VillagerEventSnapshot(SEQUENCE.incrementAndGet(), VillagerDimension121.id(villager),
+                pos.getX(), pos.getY(), pos.getZ(), identity, death);
+//#else
+//$$        return new VillagerEventSnapshot(SEQUENCE.incrementAndGet(), villager.level().dimension().identifier().toString(),
+//$$                villager.blockPosition().getX(), villager.blockPosition().getY(), villager.blockPosition().getZ(), identity, death);
+//#endif
     }
 
     public static void death(MinecraftServer server, VillagerEventSnapshot snapshot) {
@@ -56,4 +65,3 @@ public final class VillagerEventsRuntime {
                 .append(snapshot.x() + ", " + snapshot.y() + ", " + snapshot.z());
     }
 }
-//#endif

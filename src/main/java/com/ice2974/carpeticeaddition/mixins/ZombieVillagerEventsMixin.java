@@ -1,4 +1,4 @@
-//#if MC<260000
+//#if MC>=12103
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -26,8 +26,12 @@ public abstract class ZombieVillagerEventsMixin {
         boolean observing = false;
         try {
             state = (VillagerEventState) villager;
+//#if MC<260000
             snapshot = state.carpetIceAddition$deathSnapshot();
             if (snapshot == null) snapshot = VillagerEventsRuntime.snapshot(villager, null);
+//#else
+//$$             snapshot = VillagerEventsRuntime.snapshot(villager, null);
+//#endif
             state.carpetIceAddition$abortConversion();
             state.carpetIceAddition$beginConversion(snapshot);
             observing = true;

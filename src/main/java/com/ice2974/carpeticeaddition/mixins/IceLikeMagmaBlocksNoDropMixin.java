@@ -1,16 +1,13 @@
+//#if MC<260300
 package com.ice2974.carpeticeaddition.mixins;
 
-import com.ice2974.carpeticeaddition.CarpetIceAdditionMod;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
+import com.ice2974.carpeticeaddition.rules.IceLikeMagmaBlocksDrops;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -39,29 +36,9 @@ public abstract class IceLikeMagmaBlocksNoDropMixin {
             ItemStack tool,
             CallbackInfo ci
     ) {
-        if (!CarpetIceAdditionSettings.iceLikeMagmaBlocks) {
-            return;
-        }
-
-        try {
-            if (!(level instanceof ServerLevel) || !state.is(Blocks.MAGMA_BLOCK)) {
-                return;
-            }
-            if (player.isCreative()) {
-                return;
-            }
-
-            boolean hasSilkTouch = EnchantmentHelper.getEnchantmentsForCrafting(tool)
-                    .entrySet()
-                    .stream()
-                    .anyMatch(entry -> entry.getKey().is(Enchantments.SILK_TOUCH) && entry.getIntValue() > 0);
-            if (hasSilkTouch) {
-                return;
-            }
-
+        if (level instanceof ServerLevel && IceLikeMagmaBlocksDrops.shouldSuppress(player, state, tool)) {
             ci.cancel();
-        } catch (Throwable throwable) {
-            CarpetIceAdditionMod.reportFeatureCompatibilityIssue("iceLikeMagmaBlocks", throwable);
         }
     }
 }
+//#endif
