@@ -31,8 +31,6 @@ When locked:
 
 Prevents a crafter from crafting when the container it faces cannot fully accept the main recipe result. Recipe remainders keep their vanilla behavior.
 
-> When the target is another crafter, the capacity check accounts for slot counts changing during successive insertions and for disabled slots, without moving any items in the target container.
-
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
@@ -95,8 +93,6 @@ Add a suffix to bots in the Tab list, using `&` to represent section symbols.
 ### calciteStonecuttingRecipe
 
 Allows dripstone blocks to be converted into calcite using a stonecutter.
-
-> Rule changes and resource reloads also refresh recipe lists in open stonecutter menus and clear the previous selection. Input and cursor items are preserved, and clients do not need this mod installed.
 
 - Type: `boolean`
 - Default: `false`
