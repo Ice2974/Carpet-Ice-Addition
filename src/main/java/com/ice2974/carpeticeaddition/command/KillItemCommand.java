@@ -12,7 +12,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
-import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 //#if MC<260400
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -23,12 +22,13 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 //#if MC>=260000
+//$$ import net.minecraft.ChatFormatting;
 //$$ import net.minecraft.network.chat.ClickEvent;
 //$$ import net.minecraft.network.chat.HoverEvent;
+//$$ import net.minecraft.network.chat.Style;
 //#endif
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
