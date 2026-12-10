@@ -148,6 +148,17 @@
 - 可选值: `false`, `true`
 - 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
+### 可合成冰块 (craftableIce) `MC>=26.4`
+
+允许使用 4 个冰锥合成 1 个冰块。
+
+> 在 2×2 合成格中按正方形摆放冰锥即可合成。外部合成配方产出冰块时，适用配方冲突锁定。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### 切石机 Ctrl+Q 修复 (ctrlQStonecuttingFix) `MC<=1.21.1`
 
 允许在切石机输出槽使用 Ctrl+Q 一次丢出整组产物。

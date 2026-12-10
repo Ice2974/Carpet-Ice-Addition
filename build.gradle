@@ -108,8 +108,7 @@ def calciteStonecuttingRecipePaths = [
         'calcite_from_dripstone_block_stonecutting'
 ]
 
-// 每个内置配方数据包的校验规格：唯一数据源，碰撞不变式与 jar 校验任务都从这里派生。
-// schemaCheck 机械校验「生效配方」的资源格式分叉（1.21.1 old schema vs 1.21.3+ modern）。
+// 内置配方数据包的 jar 校验规格。schemaCheck 校验生效配方的格式或内容。
 def recipePackSpecs = [
         [
                 taskName   : 'verifyCraftableCoralBlocksJars',
@@ -150,6 +149,25 @@ def recipePackSpecs = [
                     assert recipeJson.result?.count == 1:
                             "calcite recipe result count must be 1"
                 }
+        ],
+        [
+                taskName   : 'verifyCraftableIceJars',
+                packRoot   : 'resourcepacks/craftable_ice/',
+                recipePaths: ['ice_from_icicles'],
+                legacyPrefix: 'ice_from_icicles',
+                minMc      : 26_04_00,
+                classPaths : [
+                        'com/ice2974/carpeticeaddition/settings/CraftableIceSettings.class',
+                        'com/ice2974/carpeticeaddition/rules/CraftableIceRecipePack.class',
+                        'com/ice2974/carpeticeaddition/rules/CraftableIceRecipePack$ConflictValidator.class'
+                ],
+                schemaCheck: { Map recipeJson, boolean ignored ->
+                    assert recipeJson.type == 'minecraft:crafting_shaped'
+                    assert recipeJson.category == 'building'
+                    assert recipeJson.pattern == ['##', '##']
+                    assert recipeJson.key == ['#': 'minecraft:icicle']
+                    assert recipeJson.result == [id: 'minecraft:ice', count: 1]
+                }
         ]
 ]
 
@@ -158,7 +176,7 @@ def recipePackSpecs = [
 // 未来新增平台缺键不会被默认当作空集放行）；
 // value = 该平台允许的「生效资源 srcDirs 相对路径碰撞集合」（相对路径统一以 / 规范化）。
 // 根 src/main/resources 承载 modern 配方，1.21.1 另有本地 old-schema 同路径覆盖
-// （平台本地层经 EXCLUDE first-wins 胜出），其预期碰撞集合恰为全部内置资源包 recipe 相对路径
+// （平台本地层经 EXCLUDE first-wins 胜出），其预期碰撞集合恰为珊瑚和方解石配方相对路径
 // （单一来源派生，不维护第二份配方名单）；其余平台无碰撞，预期空集。
 def recipePackRelativePaths = { String packRoot, List<String> recipes ->
     recipes.collect { recipe -> "${packRoot}data/carpet-ice-addition/recipe/${recipe}.json".toString() }
@@ -183,13 +201,22 @@ def verifyRecipePackJar = { Map spec, String projectPath ->
     def packMeta = "${packRoot}pack.mcmeta"
     def recipeRoot = "${packRoot}data/carpet-ice-addition/recipe/"
     def expectedRecipes = (spec.recipePaths as List<String>).collect { path -> "${recipeRoot}${path}.json".toString() }
+    assert entries.every { name -> !name.startsWith("data/carpet-ice-addition/recipe/${spec.legacyPrefix}") }:
+            "Legacy main datapack recipe remains in ${jarFile.name}"
+
+    if (spec.minMc != null && platform.ext.mcVersion < spec.minMc) {
+        assert entries.every { name -> !name.startsWith(packRoot) && !(name in spec.classPaths) }:
+                "Unexpected ${packRoot} or rule classes in ${jarFile.name}"
+        return
+    }
+    if (spec.classPaths != null) {
+        assert entries.containsAll(spec.classPaths): "Missing rule classes of ${packRoot} in ${jarFile.name}"
+    }
 
     assert entries.count { name -> name == packMeta } == 1: "Expected one ${packMeta} in ${jarFile.name}"
     assert entries.containsAll(expectedRecipes): "Missing recipe of ${packRoot} in ${jarFile.name}"
     assert entries.findAll { name -> name.startsWith(recipeRoot) && name.endsWith('.json') }.sort() == expectedRecipes.sort():
             "Unexpected recipes of ${packRoot} in ${jarFile.name}"
-    assert entries.every { name -> !name.startsWith("data/carpet-ice-addition/recipe/${spec.legacyPrefix}") }:
-            "Legacy main datapack recipe remains in ${jarFile.name}"
 
     def readEntryJson = { String entryName ->
         new java.util.zip.ZipFile(jarFile).withCloseable { zip ->

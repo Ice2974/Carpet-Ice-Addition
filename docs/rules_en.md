@@ -147,6 +147,17 @@ Allows 9 coral fans of the same type to be crafted into the corresponding coral 
 - Possible values: `false`, `true`
 - Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
+### craftableIce `MC>=26.4`
+
+Allows 4 icicles to be crafted into 1 ice block.
+
+> Arrange the icicles in a 2×2 square. The recipe conflict lock applies when an external crafting recipe produces ice.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### ctrlQStonecuttingFix `MC<=1.21.1`
 
 Allows dropping an entire stack from the stonecutter output slot using Ctrl+Q.
