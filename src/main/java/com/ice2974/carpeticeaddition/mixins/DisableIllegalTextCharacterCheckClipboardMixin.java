@@ -1,3 +1,4 @@
+//#if MC<260400
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -27,3 +28,4 @@ public abstract class DisableIllegalTextCharacterCheckClipboardMixin {
         return original.call(clipboard);
     }
 }
+//#endif

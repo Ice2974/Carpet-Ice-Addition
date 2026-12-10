@@ -1,6 +1,7 @@
 package com.ice2974.carpeticeaddition.command;
 
 import carpet.utils.CommandHelper;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.ice2974.carpeticeaddition.translation.TranslationFormatUtil;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
@@ -13,7 +14,12 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
+//#if MC<260400
 import net.minecraft.commands.SharedSuggestionProvider;
+//#else
+//$$ import net.minecraft.commands.suggestions.SuggestionContext;
+//$$ import net.minecraft.commands.suggestions.SuggestionProviders;
+//#endif
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 //#if MC>=260000
@@ -51,6 +57,19 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+//#if MC<260400
+import static com.mojang.brigadier.arguments.BoolArgumentType.bool;
+import static com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg;
+import static com.mojang.brigadier.arguments.IntegerArgumentType.integer;
+import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
+import static com.mojang.brigadier.arguments.StringArgumentType.word;
+//#else
+//$$ import static net.minecraft.commands.arguments.BooleanArgument.bool;
+//$$ import static net.minecraft.commands.arguments.DoubleArgument.doubleArg;
+//$$ import static net.minecraft.commands.arguments.IntegerArgument.integer;
+//$$ import static net.minecraft.commands.arguments.StringArgument.greedyString;
+//$$ import static net.minecraft.commands.arguments.StringArgument.word;
+//#endif
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
@@ -78,9 +97,13 @@ public final class KillItemCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("killitem")
-                .requires(KillItemCommand::canUseKillItem)
+//#if MC<260400
+                .requires(source -> CommandHelper.canUseCommand(source, CarpetIceAdditionSettings.commandKillItem))
+//#else
+//$$                 .requires(CommandHelper.commandPermission(() -> CarpetIceAdditionSettings.commandKillItem))
+//#endif
                 .then(literal("range")
-                        .then(argument("radius", DoubleArgumentType.doubleArg(MIN_RADIUS, MAX_RADIUS))
+                        .then(argument("radius", doubleArg(MIN_RADIUS, MAX_RADIUS))
                                 .executes(context -> executeRange(context, DoubleArgumentType.getDouble(context, "radius")))))
                 .then(literal("dimension")
                         .then(CommandDimensionArgument.dimension()
@@ -91,8 +114,8 @@ public final class KillItemCommand {
                 .then(literal("all")
                         .executes(KillItemCommand::executeAll))
                 .then(literal("detail")
-                        .then(argument("resultId", StringArgumentType.word())
-                                .then(argument("page", IntegerArgumentType.integer())
+                        .then(argument("resultId", word())
+                                .then(argument("page", integer())
                                         .executes(context -> showDetail(
                                                 context,
                                                 StringArgumentType.getString(context, "resultId"),
@@ -102,18 +125,28 @@ public final class KillItemCommand {
                         .then(literal("blacklist")
                                 .executes(KillItemCommand::showBlacklist)
                                 .then(literal("add")
-                                        .then(argument("item", StringArgumentType.greedyString())
+                                        .then(argument("item", greedyString())
+//#if MC<260400
                                                 .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet(), builder))
+//#else
+//$$                                                 .suggests(SuggestionProviders.serverOnly((server, context, builder) ->
+//$$                                                         SuggestionContext.suggestResource(BuiltInRegistries.ITEM.keySet(), builder)))
+//#endif
                                                 .executes(context -> addBlacklistItem(
                                                         context,
                                                         parseItemIdentifier(StringArgumentType.getString(context, "item"))
                                                 ))))
                                 .then(literal("remove")
-                                        .then(argument("item", StringArgumentType.greedyString())
+                                        .then(argument("item", greedyString())
+//#if MC<260400
                                                 .suggests((context, builder) -> SharedSuggestionProvider.suggest(
                                                         KillItemConfigManager.snapshot().blacklist(),
                                                         builder
                                                 ))
+//#else
+//$$                                                 .suggests(SuggestionProviders.serverOnly((server, context, builder) ->
+//$$                                                         SuggestionContext.suggest(KillItemConfigManager.snapshot().blacklist(), builder)))
+//#endif
                                                 .executes(context -> removeBlacklistItem(
                                                         context,
                                                         parseItemIdentifier(StringArgumentType.getString(context, "item"))
@@ -122,7 +155,7 @@ public final class KillItemCommand {
                                         .executes(KillItemCommand::clearBlacklist)))
                         .then(literal("clearNamedItems")
                                 .executes(KillItemCommand::showClearNamedItems)
-                                .then(argument("value", BoolArgumentType.bool())
+                                .then(argument("value", bool())
                                         .executes(context -> setClearNamedItems(
                                                 context,
                                                 BoolArgumentType.getBool(context, "value")
@@ -586,10 +619,6 @@ public final class KillItemCommand {
 
     private static String formatCount(long value) {
         return NumberFormat.getIntegerInstance(Locale.US).format(value);
-    }
-
-    private static boolean canUseKillItem(CommandSourceStack source) {
-        return CommandHelper.canUseCommand(source, com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings.commandKillItem);
     }
 
     static CommandSyntaxException simpleError(String key, Object... args) {

@@ -3,8 +3,10 @@ package com.ice2974.carpeticeaddition.rules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+//#if MC<260400
 import net.minecraft.core.dispenser.BlockSource;
 import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
+//#endif
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -83,6 +85,7 @@ public final class EasyCopperOxidationHelper {
         return true;
     }
 
+//#if MC<260400
     public static final class BottleRemainderBehavior extends DefaultDispenseItemBehavior {
         public static final BottleRemainderBehavior INSTANCE = new BottleRemainderBehavior();
 
@@ -94,4 +97,5 @@ public final class EasyCopperOxidationHelper {
             return consumeWithRemainder(source, stack, new ItemStack(Items.GLASS_BOTTLE));
         }
     }
+//#endif
 }

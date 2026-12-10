@@ -11,9 +11,25 @@ public final class FlowingFluidFreeze {
     private FlowingFluidFreeze() {
     }
 
+    public static boolean isVanillaWater(Fluid fluid) {
+//#if MC<260400
+        return fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER;
+//#else
+//$$         return fluid == Fluids.WATER;
+//#endif
+    }
+
+    public static boolean isVanillaLava(Fluid fluid) {
+//#if MC<260400
+        return fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA;
+//#else
+//$$         return fluid == Fluids.LAVA;
+//#endif
+    }
+
     public static boolean freezeTick(Fluid fluid, Level world, BlockPos pos) {
-        boolean isWater = fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER;
-        boolean isLava = fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA;
+        boolean isWater = isVanillaWater(fluid);
+        boolean isLava = isVanillaLava(fluid);
 
         boolean shouldFreeze = (isWater && CarpetIceAdditionFluidSettings.waterFrozen)
                 || (isLava && CarpetIceAdditionFluidSettings.lavaFrozen);
@@ -22,8 +38,8 @@ public final class FlowingFluidFreeze {
         }
 
         Fluid currentFluid = world.getFluidState(pos).getType();
-        boolean stillTarget = (isWater && (currentFluid == Fluids.WATER || currentFluid == Fluids.FLOWING_WATER))
-                || (isLava && (currentFluid == Fluids.LAVA || currentFluid == Fluids.FLOWING_LAVA));
+        boolean stillTarget = (isWater && isVanillaWater(currentFluid))
+                || (isLava && isVanillaLava(currentFluid));
 
         if (stillTarget) {
             int keepAliveDelay = currentFluid.getTickDelay(world);

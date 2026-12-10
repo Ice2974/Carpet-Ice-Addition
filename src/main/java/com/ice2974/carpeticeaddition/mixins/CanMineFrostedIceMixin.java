@@ -58,7 +58,11 @@ public abstract class CanMineFrostedIceMixin {
             }
 
             Block.popResource(world, pos, new ItemStack(Blocks.ICE));
+//#if MC<260400
             state.spawnAfterBreak(serverWorld, pos, tool, true);
+//#else
+//$$             state.spawnAfterBreak(serverWorld, pos, tool, true, entity);
+//#endif
             ci.cancel();
         } catch (Throwable throwable) {
             CarpetIceAdditionMod.reportFeatureCompatibilityIssue("silkTouchFrostedIce", throwable);
