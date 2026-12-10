@@ -470,6 +470,17 @@
 - 可选值: `false`, `true`
 - 分类: `ICE`, `FEATURE`
 
+### 可切制雪砖 (stonecuttableSnowBricks) `MC>=26.4`
+
+允许使用切石机将雪砖加工为雪砖台阶、雪砖楼梯和雪砖墙。
+
+每块雪砖可切制为 2 个雪砖台阶、1 个雪砖楼梯或 1 个雪砖墙。任一产物有冲突的切石配方时，整条规则会锁定为 `false`。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### 坚韧的铁砧 (toughAnvil)
 
 防止铁砧因使用或坠落而损坏，可配置仅防止使用或仅防止坠落。

@@ -195,7 +195,8 @@ afterEvaluate {
     ['fabric.mod.json',
      'resourcepacks/craftable_coral_blocks/pack.mcmeta',
      'resourcepacks/calcite_stonecutting/pack.mcmeta',
-     'resourcepacks/craftable_ice/pack.mcmeta'].each { ownedPath ->
+     'resourcepacks/craftable_ice/pack.mcmeta',
+     'resourcepacks/stonecuttable_snow_bricks/pack.mcmeta'].each { ownedPath ->
         assert !rootProject.file("src/main/resources/${ownedPath}".toString()).isFile():
                 "根 src/main/resources 不得包含 ${ownedPath}（平台/资源包元数据所有权不变式）"
     }
