@@ -1,5 +1,6 @@
 package com.ice2974.carpeticeaddition.mixins;
 
+import com.ice2974.carpeticeaddition.rules.FlowingFluidFreeze;
 import com.ice2974.carpeticeaddition.rules.FluidTickDelayUtil;
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
 //#if MC>=12111
@@ -7,7 +8,6 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
 //#endif
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.LavaFluid;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * {@code getTickDelay} 结果安排后续流体刻。其余情况下，强制使用配置的延迟，
  * 在超热维度中将其除以 3，最小为 1。
  *
- * <p>通过实例判等（{@code self == Fluids.LAVA || self == Fluids.FLOWING_LAVA}）
+ * <p>通过 {@link FlowingFluidFreeze#isVanillaLava} 判定流体实例，
  * 限定原版岩浆，避免影响继承 {@link LavaFluid} 的第三方流体。
  */
 @Mixin(LavaFluid.class)
@@ -36,7 +36,7 @@ public abstract class LavaFluidTickDelayMixin {
     @Inject(method = "getTickDelay", at = @At("HEAD"), cancellable = true)
     private void carpetIceAddition$lavaTickRate(LevelReader world, CallbackInfoReturnable<Integer> cir) {
         Fluid self = (Fluid) (Object) this;
-        if (self != Fluids.LAVA && self != Fluids.FLOWING_LAVA) {
+        if (!FlowingFluidFreeze.isVanillaLava(self)) {
             return;
         }
         if (CarpetIceAdditionFluidSettings.lavaFrozen) {

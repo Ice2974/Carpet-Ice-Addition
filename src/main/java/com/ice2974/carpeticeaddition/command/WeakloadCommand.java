@@ -47,7 +47,11 @@ public final class WeakloadCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("weakload")
-                .requires(WeakloadCommand::canUseWeakload)
+//#if MC<260400
+                .requires(source -> CommandHelper.canUseCommand(source, CarpetIceAdditionSettings.commandWeakload))
+//#else
+//$$                 .requires(CommandHelper.commandPermission(() -> CarpetIceAdditionSettings.commandWeakload))
+//#endif
                 .then(literal("add")
                         .then(argument("from", ColumnPosArgument.columnPos())
                                 .executes(context -> changeWeakLoad(
@@ -225,7 +229,4 @@ public final class WeakloadCommand {
         return Component.literal(TranslationFormatUtil.translate(key, args));
     }
 
-    private static boolean canUseWeakload(CommandSourceStack source) {
-        return CommandHelper.canUseCommand(source, CarpetIceAdditionSettings.commandWeakload);
-    }
 }

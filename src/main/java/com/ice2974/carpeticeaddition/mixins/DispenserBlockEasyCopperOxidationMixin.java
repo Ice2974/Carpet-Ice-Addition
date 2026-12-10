@@ -1,3 +1,4 @@
+//#if MC<260400
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.rules.EasyCopperOxidationHelper;
@@ -34,3 +35,4 @@ public abstract class DispenserBlockEasyCopperOxidationMixin {
         });
     }
 }
+//#endif

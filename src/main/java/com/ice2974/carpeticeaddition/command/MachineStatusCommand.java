@@ -8,6 +8,7 @@ import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -16,6 +17,9 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+//#if MC>=260400
+//$$ import net.minecraft.commands.suggestions.SuggestionProviders;
+//#endif
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -47,6 +51,11 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
+//#if MC<260400
+import static com.mojang.brigadier.arguments.StringArgumentType.string;
+//#else
+//$$ import static net.minecraft.commands.arguments.StringArgument.string;
+//#endif
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
@@ -71,13 +80,23 @@ public final class MachineStatusCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+//#if MC<260400
+        SuggestionProvider<CommandSourceStack> machineNames = (context, builder) -> suggestMachineNames(builder);
+//#else
+//$$         SuggestionProvider<CommandSourceStack> machineNames =
+//$$                 SuggestionProviders.serverOnly((server, context, builder) -> suggestMachineNames(builder));
+//#endif
         dispatcher.register(literal("machineStatus")
-                .requires(MachineStatusCommand::canUseMachineStatus)
+//#if MC<260400
+                .requires(source -> CommandHelper.canUseCommand(source, CarpetIceAdditionSettings.commandMachineStatus))
+//#else
+//$$                 .requires(CommandHelper.commandPermission(() -> CarpetIceAdditionSettings.commandMachineStatus))
+//#endif
                 .then(literal("add")
                         .then(CommandDimensionArgument.dimension()
                                 .then(argument("pos", BlockPosArgument.blockPos())
-                                        .then(argument("name", StringArgumentType.string())
-                                                .suggests(MachineStatusCommand::suggestUnusedMachineNames)
+                                        .then(argument("name", string())
+                                                .suggests(machineNames)
                                                 .executes(context -> addMachine(
                                                         context,
                                                         CommandDimensionArgument.getDimensionId(context),
@@ -85,32 +104,32 @@ public final class MachineStatusCommand {
                                                         validateMachineName(StringArgumentType.getString(context, "name"))
                                                 ))))))
                 .then(literal("remove")
-                        .then(argument("name", StringArgumentType.string())
-                                .suggests(MachineStatusCommand::suggestMachineNames)
+                        .then(argument("name", string())
+                                .suggests(machineNames)
                                 .executes(context -> removeMachine(
                                         context,
                                         validateMachineName(StringArgumentType.getString(context, "name"))
                                 ))))
                 .then(literal("rename")
-                        .then(argument("name", StringArgumentType.string())
-                                .suggests(MachineStatusCommand::suggestMachineNames)
-                                .then(argument("newName", StringArgumentType.string())
-                                        .suggests(MachineStatusCommand::suggestUnusedMachineNames)
+                        .then(argument("name", string())
+                                .suggests(machineNames)
+                                .then(argument("newName", string())
+                                        .suggests(machineNames)
                                         .executes(context -> renameMachine(
                                                 context,
                                                 validateMachineName(StringArgumentType.getString(context, "name")),
                                                 validateMachineName(StringArgumentType.getString(context, "newName"))
                                         )))))
                 .then(literal("update")
-                        .then(argument("name", StringArgumentType.string())
-                                .suggests(MachineStatusCommand::suggestMachineNames)
+                        .then(argument("name", string())
+                                .suggests(machineNames)
                                 .executes(context -> updateMachine(
                                         context,
                                         validateMachineName(StringArgumentType.getString(context, "name"))
                                 ))))
                 .then(literal("move")
-                        .then(argument("name", StringArgumentType.string())
-                                .suggests(MachineStatusCommand::suggestMachineNames)
+                        .then(argument("name", string())
+                                .suggests(machineNames)
                                 .then(CommandDimensionArgument.dimension()
                                         .then(argument("pos", BlockPosArgument.blockPos())
                                                 .executes(context -> moveMachine(
@@ -126,8 +145,8 @@ public final class MachineStatusCommand {
                         .then(literal("invalid").executes(context -> listMachines(context, MachineStatusKind.INVALID)))
                         .then(literal("unloaded").executes(context -> listMachines(context, MachineStatusKind.UNLOADED))))
                 .then(literal("info")
-                        .then(argument("name", StringArgumentType.string())
-                                .suggests(MachineStatusCommand::suggestMachineNames)
+                        .then(argument("name", string())
+                                .suggests(machineNames)
                                 .executes(context -> showInfo(
                                         context,
                                         validateMachineName(StringArgumentType.getString(context, "name"))
@@ -450,11 +469,7 @@ public final class MachineStatusCommand {
         return rawName;
     }
 
-    private static CompletableFuture<Suggestions> suggestUnusedMachineNames(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        return suggestMachineNames(context, builder);
-    }
-
-    private static CompletableFuture<Suggestions> suggestMachineNames(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestMachineNames(SuggestionsBuilder builder) {
         String remaining = builder.getRemaining();
         String lowerRemaining = remaining.toLowerCase(Locale.ROOT);
         String unquotedRemaining = lowerRemaining.startsWith("\"") ? lowerRemaining.substring(1) : lowerRemaining;
@@ -698,10 +713,6 @@ public final class MachineStatusCommand {
 
     private static String repeat(char ch, int count) {
         return String.valueOf(ch).repeat(Math.max(0, count));
-    }
-
-    private static boolean canUseMachineStatus(CommandSourceStack source) {
-        return CommandHelper.canUseCommand(source, CarpetIceAdditionSettings.commandMachineStatus);
     }
 
     private enum MachineStatusIssueReason {
