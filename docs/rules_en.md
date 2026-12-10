@@ -151,8 +151,6 @@ Allows 9 coral fans of the same type to be crafted into the corresponding coral 
 
 Allows 4 icicles to be crafted into 1 ice block.
 
-> Arrange the icicles in a 2×2 square. The recipe conflict lock applies when an external crafting recipe produces ice.
-
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
@@ -318,8 +316,6 @@ Makes pickaxes the proper tools for breaking frosted ice.
 
 When players break magma blocks with tools without Silk Touch, the magma block does not drop, and a lava source is generated using ice-like support checks when the block below provides valid solid support or liquid support.
 
-> Silk Touch is checked before this mining operation consumes tool durability. Breaking the tool during that operation does not cause lava to appear.
-
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
@@ -443,8 +439,6 @@ Prevents water from being consumed when using a vanilla water bucket while holdi
 
 Fixes the issue where a music disc can keep playing after being quickly inserted into and removed from a jukebox, which may also cause overlapping disc audio. See MC-112245.
 
-> Within one deferred dispatch period, starting then stopping cancels the pending start event; stopping then starting again preserves the last start event.
-
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
@@ -454,7 +448,7 @@ Fixes the issue where a music disc can keep playing after being quickly inserted
 
 Master mason villagers offer 1 block of raw iron for 4 to 8 emeralds as an extra trade.
 
-> The rule only affects trade list **generation** and does not modify an already generated trade list. "Already master level" and "master-level trade list already generated" are therefore different states: a master mason whose trade list has not been initialized yet still receives the trade on first generation, while one whose list already exists is never retroactively updated.
+> The rule only affects trade list **generation** and does not modify an already generated trade list.
 
 - Type: `boolean`
 - Default: `false`
@@ -497,8 +491,7 @@ Prevents anvils from being damaged by use or falling, with options to protect on
 Naming a villager trade trims its AI to the minimum behavior set required by a fixed trading hall.
 
 > CORE keeps only drowning avoidance, workstation validity checks, and nearby workstation claiming without pathfinding (a workstation is claimed only when it lies within the restock check distance of about 1.73 blocks; once claimed, villagers can still bind the workstation, gain a profession, and reset to unemployed as usual)\
-> WORK keeps only the restocking behavior, with hard restock semantics such as daily restock counts, intervals, and cross-day resets matching vanilla. Villagers never pathfind or move toward workstations, and the task lists of all other activities (meeting, resting, idling, panicking, raiding, playing, etc.) are cleared.
-
+> WORK keeps only the restocking behavior, with hard restock semantics such as daily restock counts, intervals, and cross-day resets matching vanilla. Villagers never pathfind or move toward workstations, and the task lists of all other activities (meeting, resting, idling, panicking, raiding, playing, etc.) are cleared.\
 > Workstation bindings are checked periodically beyond vanilla's nearby validation range. Invalid or cross-dimension bindings are released before attempting to claim a nearby workstation; valid distant bindings are retained.
 
 - Type: `boolean`
