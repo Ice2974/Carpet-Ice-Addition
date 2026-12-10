@@ -469,6 +469,17 @@ Normal spawners, trial spawners, and ominous trial spawners ignore invisible pla
 - Possible values: `false`, `true`
 - Categories: `ICE`, `FEATURE`
 
+### stonecuttableSnowBricks `MC>=26.4`
+
+Allows snow bricks to be cut into snow brick slabs, stairs and walls with a stonecutter.
+
+One block of snow bricks yields 2 snow brick slabs, 1 snow brick stair, or 1 snow brick wall. A conflicting stonecutting recipe for any of these outputs locks the entire rule to `false`.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### toughAnvil
 
 Prevents anvils from being damaged by use or falling, with options to protect only against use or only against falling.

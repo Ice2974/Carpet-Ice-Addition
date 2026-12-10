@@ -5,6 +5,7 @@ import com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings;
 import com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings;
 //#if MC>=260400
 //$$ import com.ice2974.carpeticeaddition.settings.CraftableIceSettings;
+//$$ import com.ice2974.carpeticeaddition.settings.StonecuttableSnowBricksSettings;
 //#endif
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -35,6 +36,7 @@ public final class RecipeDatapackRegistry {
         RecipePackCoordinator.register(calcitePack(), CalciteStonecuttingRecipeData.CONFLICT);
         //#if MC>=260400
         //$$ CraftableIceRecipePack.register();
+        //$$ StonecuttableSnowBricksRecipePack.register();
         //#endif
         RecipePackCoordinator.initialize();
     }
@@ -45,6 +47,7 @@ public final class RecipeDatapackRegistry {
         CarpetServer.settingsManager.parseSettingsClass(CalciteStonecuttingRecipeSettings.class);
         //#if MC>=260400
         //$$ CarpetServer.settingsManager.parseSettingsClass(CraftableIceSettings.class);
+        //$$ CarpetServer.settingsManager.parseSettingsClass(StonecuttableSnowBricksSettings.class);
         //#endif
     }
 

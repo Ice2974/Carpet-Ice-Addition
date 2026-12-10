@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "minecraft:snow_bricks",
+  "result": {
+    "id": "minecraft:snow_brick_slab",
+    "count": 2
+  }
+}

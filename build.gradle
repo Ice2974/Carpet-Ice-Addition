@@ -108,6 +108,11 @@ def calciteStonecuttingRecipePaths = [
         'calcite_from_dripstone_block_stonecutting'
 ]
 
+def snowBrickStonecuttingResults = [slab: 2, stairs: 1, wall: 1].collectEntries { suffix, count ->
+    def id = "snow_brick_${suffix}"
+    [("${id}_from_snow_bricks_stonecutting".toString()): [id: "minecraft:${id}".toString(), count: count]]
+}
+
 // 内置配方数据包的 jar 校验规格。schemaCheck 校验生效配方的格式或内容。
 def recipePackSpecs = [
         [
@@ -115,7 +120,7 @@ def recipePackSpecs = [
                 packRoot   : craftableCoralPackRoot,
                 recipePaths: craftableCoralRecipePaths,
                 legacyPrefix: 'coral_block_',
-                schemaCheck: { Map recipeJson, boolean legacySchema ->
+                schemaCheck: { Map recipeJson, boolean legacySchema, String recipePath ->
                     assert recipeJson.type == 'minecraft:crafting_shaped':
                             "unexpected coral recipe type: ${recipeJson.type}"
                     def key = recipeJson.key?.get('#')
@@ -133,7 +138,7 @@ def recipePackSpecs = [
                 packRoot   : calciteStonecuttingPackRoot,
                 recipePaths: calciteStonecuttingRecipePaths,
                 legacyPrefix: 'calcite_',
-                schemaCheck: { Map recipeJson, boolean legacySchema ->
+                schemaCheck: { Map recipeJson, boolean legacySchema, String recipePath ->
                     assert recipeJson.type == 'minecraft:stonecutting':
                             "unexpected calcite recipe type: ${recipeJson.type}"
                     if (legacySchema) {
@@ -161,12 +166,30 @@ def recipePackSpecs = [
                         'com/ice2974/carpeticeaddition/rules/CraftableIceRecipePack.class',
                         'com/ice2974/carpeticeaddition/rules/CraftableIceRecipePack$ConflictValidator.class'
                 ],
-                schemaCheck: { Map recipeJson, boolean ignored ->
+                schemaCheck: { Map recipeJson, boolean ignored, String recipePath ->
                     assert recipeJson.type == 'minecraft:crafting_shaped'
                     assert recipeJson.category == 'building'
                     assert recipeJson.pattern == ['##', '##']
                     assert recipeJson.key == ['#': 'minecraft:icicle']
                     assert recipeJson.result == [id: 'minecraft:ice', count: 1]
+                }
+        ],
+        [
+                taskName   : 'verifyStonecuttableSnowBricksJars',
+                packRoot   : 'resourcepacks/stonecuttable_snow_bricks/',
+                recipePaths: snowBrickStonecuttingResults.keySet().toList(),
+                legacyPrefix: 'snow_brick_',
+                minMc      : 26_04_00,
+                classPaths : [
+                        'com/ice2974/carpeticeaddition/settings/StonecuttableSnowBricksSettings.class',
+                        'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack.class',
+                        'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack$Output.class',
+                        'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack$ConflictValidator.class'
+                ],
+                schemaCheck: { Map recipeJson, boolean ignored, String recipePath ->
+                    assert recipeJson.type == 'minecraft:stonecutting'
+                    assert recipeJson.ingredient == 'minecraft:snow_bricks'
+                    assert recipeJson.result == snowBrickStonecuttingResults[recipePath]
                 }
         ]
 ]
@@ -235,8 +258,9 @@ def verifyRecipePackJar = { Map spec, String projectPath ->
 
     // 生效配方（平台本地层胜出后的结果）必须与平台族系的资源格式一致
     if (spec.schemaCheck != null) {
-        expectedRecipes.each { recipeEntry ->
-            (spec.schemaCheck as Closure).call(readEntryJson(recipeEntry), projectPath == ':1.21.1')
+        spec.recipePaths.each { recipePath ->
+            (spec.schemaCheck as Closure).call(
+                    readEntryJson("${recipeRoot}${recipePath}.json".toString()), projectPath == ':1.21.1', recipePath)
         }
     }
 }
