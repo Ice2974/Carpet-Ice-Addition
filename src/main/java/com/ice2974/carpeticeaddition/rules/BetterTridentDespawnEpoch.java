@@ -1,5 +1,7 @@
 package com.ice2974.carpeticeaddition.rules;
 
+import java.util.UUID;
+
 /**
  * betterTridentDespawnCondition 规则静止计时的代际（generation）计数器，仅存于内存。
  *
@@ -11,14 +13,24 @@ package com.ice2974.carpeticeaddition.rules;
  *
  * <p>carpet 的 rule observer（1.4.147 与 26.2 字节码双端核实）为 post-commit 通知，
  * 仅在值实际变化且 source 非空（/carpet 命令与 conf 加载，均在服务端线程）时触发，
- * 故计数器只在服务端线程读写，无需同步。不写入 NBT；server 重启后计数器归零，但
- * 实体侧静止计时同样为非持久状态（重载后自下一次采样从 1 重新累积），语义自洽。
+ * 故计数器只在服务端线程读写，无需同步。实体快照保存会话标识和采样代际，
+ * 同一会话内按代际校验。此前会话的快照仅在本次会话尚未切换规则时可恢复。
  */
 public final class BetterTridentDespawnEpoch {
 
-    private static int generation = 0;
+    private static UUID serverSession = UUID.randomUUID();
+    private static int generation;
 
     private BetterTridentDespawnEpoch() {
+    }
+
+    public static void startServerSession() {
+        serverSession = UUID.randomUUID();
+        generation = 0;
+    }
+
+    public static UUID serverSession() {
+        return serverSession;
     }
 
     public static int current() {

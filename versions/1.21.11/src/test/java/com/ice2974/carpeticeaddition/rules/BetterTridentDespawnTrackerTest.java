@@ -1,9 +1,14 @@
 package com.ice2974.carpeticeaddition.rules;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -19,6 +24,8 @@ class BetterTridentDespawnTrackerTest {
     private static final double X = 10.0D;
     private static final double Y = 64.0D;
     private static final double Z = -5.0D;
+    private static final UUID SERVER_SESSION = new UUID(0, 1);
+    private static final UUID NEW_SERVER_SESSION = new UUID(0, 2);
 
     private static BetterTridentDespawnTracker.State newStationaryState() {
         BetterTridentDespawnTracker.State state = new BetterTridentDespawnTracker.State();
@@ -89,6 +96,89 @@ class BetterTridentDespawnTrackerTest {
         }
         assertEquals(1199, firstVanillaDiscardTick);
         assertEquals(firstVanillaDiscardTick, firstRulePermittedTick);
+    }
+
+    @Test
+    void persisted1199SamplesAlignWithVanillaOnTheNextTick() {
+        BetterTridentDespawnTracker.State state = new BetterTridentDespawnTracker.State();
+        sampleTimes(state, 1199);
+        BetterTridentDespawnSnapshot snapshot = state.snapshot(SERVER_SESSION, 0, X, Y, Z);
+        var encoded = BetterTridentDespawnSnapshot.CODEC.encodeStart(NbtOps.INSTANCE, snapshot).getOrThrow();
+        BetterTridentDespawnSnapshot decoded = BetterTridentDespawnSnapshot.CODEC.parse(NbtOps.INSTANCE, encoded)
+                .getOrThrow();
+        assertEquals(snapshot, decoded);
+
+        BetterTridentDespawnTracker.State reloaded = new BetterTridentDespawnTracker.State();
+        reloaded.restore(decoded, SERVER_SESSION, 0, X, Y, Z);
+        assertEquals(1199, reloaded.stationaryTicks());
+        assertFalse(reloaded.isDespawnPermitted());
+        reloaded.onGroundedSample(X, Y, Z, 0);
+        assertEquals(1200, reloaded.stationaryTicks());
+        assertTrue(reloaded.isDespawnPermitted());
+        assertFalse(BetterTridentDespawnTracker.vanillaWouldNotDiscard(1199));
+    }
+
+    @Test
+    void ruleSwitchInvalidatesLoadedStateAndEarlierSnapshotsFromTheSameSession() {
+        BetterTridentDespawnTracker.State state = newStationaryState();
+        sampleTimes(state, 700);
+        BetterTridentDespawnSnapshot snapshot = state.snapshot(SERVER_SESSION, 0, X, Y, Z);
+        assertNull(state.snapshot(SERVER_SESSION, 2, X, Y, Z));
+
+        state.restore(snapshot, SERVER_SESSION, 2, X, Y, Z);
+        assertEquals(0, state.stationaryTicks());
+        state.onGroundedSample(X, Y, Z, 2);
+        assertEquals(1, state.stationaryTicks());
+    }
+
+    @Test
+    void restartRestoresAndRebindsSnapshotToTheCurrentSessionAndGeneration() {
+        BetterTridentDespawnTracker.State state = newStationaryState();
+        sampleTimes(state, 1198);
+        BetterTridentDespawnSnapshot snapshot = state.snapshot(SERVER_SESSION, 0, X, Y, Z);
+        BetterTridentDespawnTracker.State reloaded = new BetterTridentDespawnTracker.State();
+
+        reloaded.restore(snapshot, NEW_SERVER_SESSION, 0, X, Y, Z);
+        assertEquals(1199, reloaded.stationaryTicks());
+        assertEquals(new BetterTridentDespawnSnapshot(NEW_SERVER_SESSION, 0, X, Y, Z, 1199),
+                reloaded.snapshot(NEW_SERVER_SESSION, 0, X, Y, Z));
+        reloaded.onGroundedSample(X, Y, Z, 0);
+        assertEquals(1200, reloaded.stationaryTicks());
+    }
+
+    @Test
+    void ruleSwitchAlsoInvalidatesPreservedTagsFromEarlierServerSessions() {
+        BetterTridentDespawnSnapshot preserved = new BetterTridentDespawnSnapshot(SERVER_SESSION, 2, X, Y, Z, 1199);
+        BetterTridentDespawnTracker.State reloaded = new BetterTridentDespawnTracker.State();
+
+        reloaded.restore(preserved, NEW_SERVER_SESSION, 2, X, Y, Z);
+        assertEquals(0, reloaded.stationaryTicks());
+        reloaded.onGroundedSample(X, Y, Z, 2);
+        assertEquals(1, reloaded.stationaryTicks());
+    }
+
+    @Test
+    void missingOrInvalidSnapshotRestartsFromOne() {
+        BetterTridentDespawnTracker.State state = newStationaryState();
+        state.restore(null, SERVER_SESSION, 0, X, Y, Z);
+        assertEquals(0, state.stationaryTicks());
+        state.onGroundedSample(X, Y, Z, 0);
+        assertEquals(1, state.stationaryTicks());
+        assertNull(state.snapshot(SERVER_SESSION, 0, Math.nextUp(X), Y, Z));
+
+        state.restore(new BetterTridentDespawnSnapshot(SERVER_SESSION, 0, Math.nextUp(X), Y, Z, 1199),
+                SERVER_SESSION, 0, X, Y, Z);
+        assertEquals(0, state.stationaryTicks());
+
+        state.restore(new BetterTridentDespawnSnapshot(SERVER_SESSION, 0, Double.POSITIVE_INFINITY, Y, Z, 1199),
+                SERVER_SESSION, 0, Double.POSITIVE_INFINITY, Y, Z);
+        assertEquals(0, state.stationaryTicks());
+
+        CompoundTag incomplete = new CompoundTag();
+        incomplete.putInt("ticks", 1199);
+        assertTrue(BetterTridentDespawnSnapshot.CODEC.parse(NbtOps.INSTANCE, incomplete).result().isEmpty());
+        assertTrue(BetterTridentDespawnSnapshot.CODEC.encodeStart(NbtOps.INSTANCE,
+                new BetterTridentDespawnSnapshot(SERVER_SESSION, 0, X, Y, Z, 1201)).result().isEmpty());
     }
 
     // ---- 移动重置：位移后第 1 / 1199 / 1200 次采样 ----

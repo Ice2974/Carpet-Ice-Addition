@@ -173,6 +173,8 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
 
     @Override
     public void onServerLoaded(MinecraftServer server) {
+        // Carpet 先加载规则配置，再调用此回调，之后才加载世界实体。
+        BetterTridentDespawnEpoch.startServerSession();
         KillItemConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         MachineStatusConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         WeakloadManager.initialize(server.getWorldPath(LevelResource.ROOT));
