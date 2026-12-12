@@ -116,7 +116,7 @@ public final class BetterTridentDespawnTracker {
             if (snapshot == null || snapshot.ticks() < 1 || snapshot.ticks() > STATIONARY_TICKS_REQUIRED
                     || !Double.isFinite(snapshot.x()) || !Double.isFinite(snapshot.y()) || !Double.isFinite(snapshot.z())
                     || !samePosition(snapshot.x(), snapshot.y(), snapshot.z(), x, y, z)
-                    || (session.equals(snapshot.serverSession()) && snapshot.generation() != currentEpoch)) {
+                    || !isSnapshotCurrent(snapshot, session, currentEpoch)) {
                 return;
             }
             // 读取只恢复已有样本，下一次实际插地 tick 才会推进计数。
@@ -126,6 +126,11 @@ public final class BetterTridentDespawnTracker {
             this.hasAnchor = true;
             this.epochGeneration = currentEpoch;
             this.stationaryTicks = snapshot.ticks();
+        }
+
+        private static boolean isSnapshotCurrent(BetterTridentDespawnSnapshot snapshot, UUID session, int currentEpoch) {
+            // 上一次运行的快照早于本次运行内的所有规则切换，包括关闭时原样保留的标签。
+            return session.equals(snapshot.serverSession()) ? snapshot.generation() == currentEpoch : currentEpoch == 0;
         }
 
         public int stationaryTicks() {

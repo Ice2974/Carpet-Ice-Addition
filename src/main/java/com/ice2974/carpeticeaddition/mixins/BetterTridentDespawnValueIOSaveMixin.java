@@ -3,6 +3,8 @@ package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.rules.BetterTridentDespawnSnapshot;
 import com.ice2974.carpeticeaddition.rules.BetterTridentDespawnState;
+import net.minecraft.nbt.Tag;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -20,9 +22,9 @@ public abstract class BetterTridentDespawnValueIOSaveMixin {
         if (!state.carpetIceAddition$canPersistDespawnState()) {
             return;
         }
-        BetterTridentDespawnSnapshot snapshot = state.carpetIceAddition$captureDespawnSnapshot();
+        Tag snapshot = state.carpetIceAddition$saveDespawnTag();
         if (snapshot != null) {
-            output.store(BetterTridentDespawnSnapshot.NBT_KEY, BetterTridentDespawnSnapshot.CODEC, snapshot);
+            output.store(BetterTridentDespawnSnapshot.NBT_KEY, ExtraCodecs.NBT, snapshot);
         }
     }
 
@@ -30,8 +32,8 @@ public abstract class BetterTridentDespawnValueIOSaveMixin {
     private void carpetIceAddition$loadDespawnSnapshot(ValueInput input, CallbackInfo ci) {
         BetterTridentDespawnState state = (BetterTridentDespawnState) this;
         if (state.carpetIceAddition$canPersistDespawnState()) {
-            state.carpetIceAddition$restoreDespawnSnapshot(
-                    input.read(BetterTridentDespawnSnapshot.NBT_KEY, BetterTridentDespawnSnapshot.CODEC).orElse(null));
+            state.carpetIceAddition$loadDespawnTag(
+                    input.read(BetterTridentDespawnSnapshot.NBT_KEY, ExtraCodecs.NBT).orElse(null));
         }
     }
 }

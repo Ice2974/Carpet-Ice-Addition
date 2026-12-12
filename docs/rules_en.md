@@ -69,7 +69,7 @@ Tridents must remain stuck in a block and stationary for 1200 consecutive game t
 
 The stationary timer advances only when the server runs the trident's vanilla despawn timer. Time spent unloaded, without entity ticks, or with the server stopped does not count. Vanilla removes the entity once both timers qualify, and its Loyalty exemption still applies.
 
-When the rule is enabled at load time, a trident with a valid snapshot resumes its timer. Older saves without a snapshot start counting at the next eligible tick. Changing the rule during the same server session invalidates earlier progress.
+When the rule is enabled at load time, a trident with a valid snapshot resumes its timer. Older saves without a snapshot start counting at the next eligible tick. While the rule is disabled, saving preserves the existing stationary timer tag as-is, and tridents despawn on vanilla timing. Changing the rule during the same server session invalidates earlier progress.
 
 - Type: `boolean`
 - Default: `false`

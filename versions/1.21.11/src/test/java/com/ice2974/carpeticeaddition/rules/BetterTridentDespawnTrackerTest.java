@@ -138,12 +138,23 @@ class BetterTridentDespawnTrackerTest {
         BetterTridentDespawnSnapshot snapshot = state.snapshot(SERVER_SESSION, 0, X, Y, Z);
         BetterTridentDespawnTracker.State reloaded = new BetterTridentDespawnTracker.State();
 
-        reloaded.restore(snapshot, NEW_SERVER_SESSION, 4, X, Y, Z);
+        reloaded.restore(snapshot, NEW_SERVER_SESSION, 0, X, Y, Z);
         assertEquals(1199, reloaded.stationaryTicks());
-        assertEquals(new BetterTridentDespawnSnapshot(NEW_SERVER_SESSION, 4, X, Y, Z, 1199),
-                reloaded.snapshot(NEW_SERVER_SESSION, 4, X, Y, Z));
-        reloaded.onGroundedSample(X, Y, Z, 4);
+        assertEquals(new BetterTridentDespawnSnapshot(NEW_SERVER_SESSION, 0, X, Y, Z, 1199),
+                reloaded.snapshot(NEW_SERVER_SESSION, 0, X, Y, Z));
+        reloaded.onGroundedSample(X, Y, Z, 0);
         assertEquals(1200, reloaded.stationaryTicks());
+    }
+
+    @Test
+    void ruleSwitchAlsoInvalidatesPreservedTagsFromEarlierServerSessions() {
+        BetterTridentDespawnSnapshot preserved = new BetterTridentDespawnSnapshot(SERVER_SESSION, 2, X, Y, Z, 1199);
+        BetterTridentDespawnTracker.State reloaded = new BetterTridentDespawnTracker.State();
+
+        reloaded.restore(preserved, NEW_SERVER_SESSION, 2, X, Y, Z);
+        assertEquals(0, reloaded.stationaryTicks());
+        reloaded.onGroundedSample(X, Y, Z, 2);
+        assertEquals(1, reloaded.stationaryTicks());
     }
 
     @Test

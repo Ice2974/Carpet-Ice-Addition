@@ -14,7 +14,7 @@ import java.util.UUID;
  * <p>carpet 的 rule observer（1.4.147 与 26.2 字节码双端核实）为 post-commit 通知，
  * 仅在值实际变化且 source 非空（/carpet 命令与 conf 加载，均在服务端线程）时触发，
  * 故计数器只在服务端线程读写，无需同步。实体快照保存会话标识和采样代际，
- * 仅同一服务器会话内比较代际。服务器重启后按加载时的规则和实体快照恢复。
+ * 同一会话内按代际校验。此前会话的快照仅在本次会话尚未切换规则时可恢复。
  */
 public final class BetterTridentDespawnEpoch {
 

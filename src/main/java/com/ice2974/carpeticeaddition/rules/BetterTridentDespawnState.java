@@ -1,5 +1,7 @@
 package com.ice2974.carpeticeaddition.rules;
 
+import net.minecraft.nbt.Tag;
+
 /**
  * betterTridentDespawnCondition 规则的静止计时 duck 接口，由 ThrownTrident 上的
  * Mixin（{@code BetterTridentDespawnConditionMixin}）实现；采样与重置入口在
@@ -30,7 +32,7 @@ public interface BetterTridentDespawnState {
 
     boolean carpetIceAddition$canPersistDespawnState();
 
-    BetterTridentDespawnSnapshot carpetIceAddition$captureDespawnSnapshot();
+    Tag carpetIceAddition$saveDespawnTag();
 
-    void carpetIceAddition$restoreDespawnSnapshot(BetterTridentDespawnSnapshot snapshot);
+    void carpetIceAddition$loadDespawnTag(Tag tag);
 }

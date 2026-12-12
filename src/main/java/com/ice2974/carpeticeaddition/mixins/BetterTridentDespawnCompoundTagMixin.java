@@ -4,7 +4,6 @@
 //$$ import com.ice2974.carpeticeaddition.rules.BetterTridentDespawnSnapshot;
 //$$ import com.ice2974.carpeticeaddition.rules.BetterTridentDespawnState;
 //$$ import net.minecraft.nbt.CompoundTag;
-//$$ import net.minecraft.nbt.NbtOps;
 //$$ import net.minecraft.nbt.Tag;
 //$$ import net.minecraft.world.entity.projectile.ThrownTrident;
 //$$ import org.spongepowered.asm.mixin.Mixin;
@@ -21,22 +20,18 @@
 //$$         if (!state.carpetIceAddition$canPersistDespawnState()) {
 //$$             return;
 //$$         }
-//$$         BetterTridentDespawnSnapshot snapshot = state.carpetIceAddition$captureDespawnSnapshot();
+//$$         Tag snapshot = state.carpetIceAddition$saveDespawnTag();
 //$$         if (snapshot != null) {
-//$$             BetterTridentDespawnSnapshot.CODEC.encodeStart(NbtOps.INSTANCE, snapshot).result()
-//$$                     .ifPresent(encoded -> tag.put(BetterTridentDespawnSnapshot.NBT_KEY, encoded));
+//$$             tag.put(BetterTridentDespawnSnapshot.NBT_KEY, snapshot);
 //$$         }
 //$$     }
 
 //$$     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
 //$$     private void carpetIceAddition$loadDespawnSnapshot(CompoundTag tag, CallbackInfo ci) {
 //$$         BetterTridentDespawnState state = (BetterTridentDespawnState) this;
-//$$         if (!state.carpetIceAddition$canPersistDespawnState()) {
-//$$             return;
+//$$         if (state.carpetIceAddition$canPersistDespawnState()) {
+//$$             state.carpetIceAddition$loadDespawnTag(tag.get(BetterTridentDespawnSnapshot.NBT_KEY));
 //$$         }
-//$$         Tag encoded = tag.get(BetterTridentDespawnSnapshot.NBT_KEY);
-//$$         state.carpetIceAddition$restoreDespawnSnapshot(encoded == null ? null
-//$$                 : BetterTridentDespawnSnapshot.CODEC.parse(NbtOps.INSTANCE, encoded).result().orElse(null));
 //$$     }
 //$$ }
 //#endif
