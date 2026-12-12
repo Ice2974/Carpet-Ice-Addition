@@ -5,10 +5,8 @@ package com.ice2974.carpeticeaddition.rules;
  * Mixin（{@code BetterTridentDespawnConditionMixin}）实现；采样与重置入口在
  * AbstractArrow 级的 {@code BetterTridentDespawnConditionGateMixin}。
  *
- * <p>状态完全 @Unique、非持久、不写 NBT：区块卸载 / 实体保存重载 / 服务器重启后
- * 静止计时重新开始（与 vanilla 插地 tick 计数 {@code inGroundTime} 的非持久语义
- * 一致；vanilla despawn 计时器 {@code life} 自身的持久化不受影响）。规则值变化
- * 通过代际（{@link BetterTridentDespawnEpoch}）使旧计时失效。
+ * <p>状态通过三叉戟实体的存档方法保存和恢复。规则值变化通过代际
+ * （{@link BetterTridentDespawnEpoch}）使同一服务器会话内的旧计时失效。
  */
 public interface BetterTridentDespawnState {
 
@@ -29,4 +27,10 @@ public interface BetterTridentDespawnState {
 
     /** 当前连续有效静止采样数（饱和于 {@link BetterTridentDespawnTracker#STATIONARY_TICKS_REQUIRED}）。 */
     int carpetIceAddition$stationaryTicks();
+
+    boolean carpetIceAddition$canPersistDespawnState();
+
+    BetterTridentDespawnSnapshot carpetIceAddition$captureDespawnSnapshot();
+
+    void carpetIceAddition$restoreDespawnSnapshot(BetterTridentDespawnSnapshot snapshot);
 }

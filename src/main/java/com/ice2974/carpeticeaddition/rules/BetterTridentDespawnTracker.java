@@ -1,5 +1,7 @@
 package com.ice2974.carpeticeaddition.rules;
 
+import java.util.UUID;
+
 /**
  * betterTridentDespawnCondition 规则的静止计时纯逻辑（无 Minecraft 类型，由 core
  * 平台 {@code :1.21.11:test} 单测覆盖）；Mixin 侧的采样 / 重置入口见
@@ -96,6 +98,34 @@ public final class BetterTridentDespawnTracker {
         public void onDisplacement() {
             this.hasAnchor = false;
             this.stationaryTicks = 0;
+        }
+
+        public BetterTridentDespawnSnapshot snapshot(UUID session, int currentEpoch, double x, double y, double z) {
+            if (!this.hasAnchor || this.epochGeneration != currentEpoch
+                    || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                    || !samePosition(this.anchorX, this.anchorY, this.anchorZ, x, y, z)) {
+                return null;
+            }
+            return new BetterTridentDespawnSnapshot(session, currentEpoch, this.anchorX, this.anchorY, this.anchorZ,
+                    this.stationaryTicks);
+        }
+
+        public void restore(BetterTridentDespawnSnapshot snapshot, UUID session, int currentEpoch,
+                            double x, double y, double z) {
+            this.onDisplacement();
+            if (snapshot == null || snapshot.ticks() < 1 || snapshot.ticks() > STATIONARY_TICKS_REQUIRED
+                    || !Double.isFinite(snapshot.x()) || !Double.isFinite(snapshot.y()) || !Double.isFinite(snapshot.z())
+                    || !samePosition(snapshot.x(), snapshot.y(), snapshot.z(), x, y, z)
+                    || (session.equals(snapshot.serverSession()) && snapshot.generation() != currentEpoch)) {
+                return;
+            }
+            // 读取只恢复已有样本，下一次实际插地 tick 才会推进计数。
+            this.anchorX = snapshot.x();
+            this.anchorY = snapshot.y();
+            this.anchorZ = snapshot.z();
+            this.hasAnchor = true;
+            this.epochGeneration = currentEpoch;
+            this.stationaryTicks = snapshot.ticks();
         }
 
         public int stationaryTicks() {

@@ -243,7 +243,7 @@
   "carpet.rule.bedrockImpalingPort.name": "基岩版穿刺移植",
   "carpet.rule.bedrockImpalingPort.desc": "使穿刺附魔像基岩版一样，对处于水中或雨中的任意目标造成额外伤害",
   "carpet.rule.betterTridentDespawnCondition.name": "更好的三叉戟消失条件",
-  "carpet.rule.betterTridentDespawnCondition.desc": "三叉戟插入方块且保持静止 1200 游戏刻后才会消失",
+  "carpet.rule.betterTridentDespawnCondition.desc": "三叉戟连续插地静止满 1200 游戏刻后才满足规则的消失条件，静止计时随实体保存",
   "carpet.rule.renewableRawIron.name": "可再生粗铁",
   "carpet.rule.renewableRawIron.desc": "大师级石匠村民可用 4 至 8 颗绿宝石购买 1 个粗铁块，作为额外交易加入",
   "carpet.rule.voidDamageTriggersTotem.name": "虚空伤害触发图腾",
