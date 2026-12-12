@@ -98,6 +98,7 @@ Allows dripstone blocks to be converted into calcite using a stonecutter.
 - Default: `false`
 - Possible values: `false`, `true`
 - Categories: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### carpetSingleplayerExitCrashFix `MC<=1.21.1`
 
 Fixes a Carpet crash that can happen when leaving a singleplayer world after previously joining a Carpet server.
@@ -483,8 +484,8 @@ Allows snow bricks to be cut into snow brick slabs, stairs and walls with a ston
 Prevents anvils from being damaged by use or falling, with options to protect only against use or only against falling.
 
 > `true`: Prevents anvils from being damaged by both use and falling.\
-> `useOnly`: Prevents anvil damage caused by use in the anvil GUI (repairing, renaming, combining); falling damage remains vanilla.\
-> `fallOnly`: Prevents anvil damage caused by falling; use damage remains vanilla.
+> `useOnly`: Prevents anvil damage caused by use in the anvil GUI (repairing, enchanting, renaming, etc.).\
+> `fallOnly`: Prevents anvil damage caused by falling.
 
 - Type: `String`
 - Default: `false`
