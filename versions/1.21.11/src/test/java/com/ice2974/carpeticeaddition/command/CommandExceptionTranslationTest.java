@@ -34,6 +34,10 @@ class CommandExceptionTranslationTest {
     private static final String KILLITEM_PLAYER_ONLY = "command.carpet-ice-addition.killitem.error.player_only";
     private static final String KILLITEM_SAVE_FAILED = "command.carpet-ice-addition.killitem.error.config_save_failed";
     private static final String MACHINE_STATUS_SAVE_FAILED = "command.carpet-ice-addition.machine_status.error.config_save_failed";
+    private static final String NETHER_PORTAL_CONTROLLER_SAVE_FAILED =
+            "command.carpet-ice-addition.nether_portal_creation_controller.error.config_save_failed";
+    private static final String NETHER_PORTAL_CONTROLLER_PROTECTED =
+            "command.carpet-ice-addition.nether_portal_creation_controller.error.config_protected";
 
     @Test
     @DisplayName("验证服务端翻译字典包含全部异常键且与权威文本完全一致")
@@ -50,6 +54,11 @@ class CommandExceptionTranslationTest {
         assertEquals("只有玩家可以执行此命令", zh.get(KILLITEM_PLAYER_ONLY));
         assertEquals("保存 /killitem 配置失败，请查看服务器日志", zh.get(KILLITEM_SAVE_FAILED));
         assertEquals("保存 /machineStatus 数据失败，请查看服务器日志", zh.get(MACHINE_STATUS_SAVE_FAILED));
+        assertEquals("保存 /netherPortalCreationController 配置失败，请查看服务器日志", zh.get(NETHER_PORTAL_CONTROLLER_SAVE_FAILED));
+        assertEquals(
+                "下界门创建控制配置已因读取失败进入保护模式，请检查服务器日志并在修复配置文件后重启服务器或重新进入该存档",
+                zh.get(NETHER_PORTAL_CONTROLLER_PROTECTED)
+        );
 
         Map<String, String> en = CarpetIceAdditionTranslations.get("en_us");
         assertNotNull(en, "英文翻译字典不应为空");
@@ -62,6 +71,14 @@ class CommandExceptionTranslationTest {
         assertEquals("Only players can run this command", en.get(KILLITEM_PLAYER_ONLY));
         assertEquals("Failed to save the /killitem config. Check the server log", en.get(KILLITEM_SAVE_FAILED));
         assertEquals("Failed to save /machineStatus data. Check the server log", en.get(MACHINE_STATUS_SAVE_FAILED));
+        assertEquals(
+                "Failed to save /netherPortalCreationController config. Check the server log",
+                en.get(NETHER_PORTAL_CONTROLLER_SAVE_FAILED)
+        );
+        assertEquals(
+                "Nether portal creation controller config is in protection mode after a read failure. Check the server log and restart the server or re-enter the world after fixing the config file",
+                en.get(NETHER_PORTAL_CONTROLLER_PROTECTED)
+        );
     }
 
     @Test
@@ -100,6 +117,21 @@ class CommandExceptionTranslationTest {
     void testMachineStatusCommandOnDemandCreation() {
         CommandSyntaxException ex1 = MachineStatusCommand.simpleError(MACHINE_STATUS_SAVE_FAILED);
         CommandSyntaxException ex2 = MachineStatusCommand.simpleError(MACHINE_STATUS_SAVE_FAILED);
+
+        assertNotNull(ex1);
+        assertNotNull(ex2);
+        assertInstanceOf(SimpleCommandExceptionType.class, ex1.getType());
+        assertInstanceOf(SimpleCommandExceptionType.class, ex2.getType());
+
+        assertNotSame(ex1, ex2);
+        assertNotSame(ex1.getType(), ex2.getType());
+    }
+
+    @Test
+    @DisplayName("验证 NetherPortalCreationControllerCommand.simpleError 按需动态创建异常且无静态单例缓存")
+    void testNetherPortalCreationControllerCommandOnDemandCreation() {
+        CommandSyntaxException ex1 = NetherPortalCreationControllerCommand.simpleError(NETHER_PORTAL_CONTROLLER_SAVE_FAILED);
+        CommandSyntaxException ex2 = NetherPortalCreationControllerCommand.simpleError(NETHER_PORTAL_CONTROLLER_SAVE_FAILED);
 
         assertNotNull(ex1);
         assertNotNull(ex2);

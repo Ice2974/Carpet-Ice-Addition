@@ -126,6 +126,15 @@
 - 可选值: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
 - 分类: `ICE`, `COMMAND`
 
+### 下界门创建控制命令 (commandNetherPortalCreationController)
+
+控制 /netherPortalCreationController 命令权限。
+
+- 类型: `String`
+- 默认值: `ops`
+- 可选值: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
+- 分类: `ICE`, `COMMAND`
+
 ### 弱加载命令 (commandWeakload)
 
 控制 /weakload 命令权限。

@@ -118,6 +118,13 @@ public final class CarpetIceAdditionSettings {
             options = {"false", "true", "ops", "0", "1", "2", "3", "4"},
             validators = Validators.CommandLevel.class
     )
+    public static String commandNetherPortalCreationController = "ops";
+
+    @Rule(
+            categories = {ICE, COMMAND},
+            options = {"false", "true", "ops", "0", "1", "2", "3", "4"},
+            validators = Validators.CommandLevel.class
+    )
     public static String commandWeakload = "ops";
 
     @Rule(categories = {ICE})

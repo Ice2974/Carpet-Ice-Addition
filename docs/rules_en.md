@@ -126,6 +126,15 @@ Controls the permission of the /machineStatus command.
 - Possible values: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
 - Categories: `ICE`, `COMMAND`
 
+### commandNetherPortalCreationController
+
+Controls the permission of the /netherPortalCreationController command.
+
+- Type: `String`
+- Default: `ops`
+- Possible values: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
+- Categories: `ICE`, `COMMAND`
+
 ### commandWeakload
 
 Controls the permission of the /weakload command.

@@ -4,6 +4,7 @@
 | - | - | - |
 | `/killitem` | `commandKillItem` | 清理掉落物，并管理清理黑名单与命名掉落物配置。 |
 | `/machineStatus` | `commandMachineStatus` | 查询生电机器当前状态，需要手动保存机器关机时的基准方块状态。 |
+| `/netherPortalCreationController` | `commandNetherPortalCreationController` | 控制实体穿过下界传送门时在目标维度创建新传送门的模式与黑白名单。 |
 | `/weakload` | `commandWeakload` | 持久化弱加载指定区块，维持计划刻与方块实体刻而不处理实体刻。 |
 
 ## /killitem
@@ -85,6 +86,41 @@
 | `未加载` | 维度存在，但目标区块尚未完成加载；命令不会强制加载区块，也不会等待正在加载的区块 |
 
 机器配置读取失败时暂用空记录，并拒绝后续记录修改，以免覆盖原有数据；修复配置文件后需重启服务器或重新进入该存档。
+
+## /netherPortalCreationController
+
+### 相关规则
+
+`commandNetherPortalCreationController`
+
+### 指令语法
+
+| 指令 | 作用 |
+| - | - |
+| `/netherPortalCreationController mode vanilla` | 将控制模式设为 `vanilla`（恢复原版行为） |
+| `/netherPortalCreationController mode whitelist` | 将控制模式设为 `whitelist`（白名单模式） |
+| `/netherPortalCreationController mode blacklist` | 将控制模式设为 `blacklist`（黑名单模式） |
+| `/netherPortalCreationController whitelist add <entity>` | 将指定实体类型加入白名单 |
+| `/netherPortalCreationController whitelist remove <entity>` | 将指定实体类型移出白名单 |
+| `/netherPortalCreationController whitelist clear` | 清空白名单 |
+| `/netherPortalCreationController blacklist add <entity>` | 将指定实体类型加入黑名单 |
+| `/netherPortalCreationController blacklist remove <entity>` | 将指定实体类型移出黑名单 |
+| `/netherPortalCreationController blacklist clear` | 清空黑名单 |
+
+### 参数说明
+
+| 参数 | 说明 | 示例 |
+| - | - | - |
+| `<entity>` | 实体类型注册表 ID（支持省略 `minecraft:` 前缀，包含 `minecraft:player`，不支持 `#tag` 或实体选择器）；`add` 校验存在于注册表，`remove` 允许移除已存在于当前名单中的合法资源 ID | `minecraft:player`、`zombie`、`minecraft:item` |
+
+### 行为说明
+
+- 仅控制实体穿过下界传送门时在目标维度生成新传送门的行为；目标维度已存在可用传送门时仍正常传送，在当前维度直接点火激活黑曜石框架不受影响。
+- 被拦截的实体会静默取消本次在目标维度建门与传送，留在原维度，不刷错误日志或聊天提示；按实际进入传送门判定逻辑的实体类型匹配。
+- 默认模式为 `vanilla`，白名单与黑名单默认均为空：`vanilla` 保持原版行为；`whitelist` 仅允许白名单内实体建门（白名单为空时禁止所有实体建门）；`blacklist` 仅禁止黑名单内实体建门（黑名单为空时允许所有实体建门）。
+- 将规则 `commandNetherPortalCreationController` 设为 `false` 仅禁用该命令，已持久化的模式与黑白名单配置继续生效。
+- 配置按存档独立保存在世界目录下的 `carpet-ice-addition/nether_portal_creation_controller.json` 中（不同存档相互独立），在首次通过命令修改配置时创建。
+- 加载存档时若遇到 JSON 损坏或非法 `mode` 值，会记录错误日志并进入写保护模式，暂按 `vanilla` 模式与空名单运行并拒绝后续命令写入，直到人工修复配置文件并重启服务器或重新进入该存档。
 
 ## /weakload
 
