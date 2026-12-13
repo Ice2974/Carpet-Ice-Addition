@@ -108,6 +108,15 @@ Fixes a Carpet crash that can happen when leaving a singleplayer world after pre
 - Possible values: `false`, `true`
 - Categories: `ICE`, `BUGFIX`, `CLIENT`
 
+### cinnabarFromGeysers `MC>=26.2`
+
+Active geysers convert one adjacent sulfur block into cinnabar every second.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`
+
 ### commandKillItem
 
 Controls the permission of the /killitem command.

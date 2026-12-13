@@ -108,6 +108,15 @@
 - 可选值: `false`, `true`
 - 分类: `ICE`, `BUGFIX`, `CLIENT`
 
+### 间歇泉生成朱砂 (cinnabarFromGeysers) `MC>=26.2`
+
+活跃的间歇泉每秒将其水柱侧面的一块普通硫磺转化为朱砂。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`
+
 ### 掉落物清理指令 (commandKillItem)
 
 控制 /killitem 命令权限。

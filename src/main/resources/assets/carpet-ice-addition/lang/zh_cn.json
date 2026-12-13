@@ -272,6 +272,8 @@
   "carpet.rule.toughAnvil.desc": "阻止铁砧因使用或坠落而损坏，可配置仅阻止使用或仅阻止坠落",
   "carpet.rule.tuffFromBubbleColumns.name": "气泡柱生成凝灰岩",
   "carpet.rule.tuffFromBubbleColumns.desc": "岩浆向下流入下沉气泡柱时生成凝灰岩",
+  "carpet.rule.cinnabarFromGeysers.name": "间歇泉生成朱砂",
+  "carpet.rule.cinnabarFromGeysers.desc": "活跃的间歇泉每秒将其水柱侧面的一块普通硫磺转化为朱砂",
   "carpet.rule.carpetIceAdditionEasterEgg.name": "冰毯彩蛋",
   "carpet.rule.carpetIceAdditionEasterEgg.desc": "控制所有隐藏彩蛋是否触发"
 }
