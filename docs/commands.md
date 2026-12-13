@@ -100,18 +100,18 @@
 | `/netherPortalCreationController mode vanilla` | 将控制模式设为 `vanilla`（恢复原版行为） |
 | `/netherPortalCreationController mode whitelist` | 将控制模式设为 `whitelist`（白名单模式） |
 | `/netherPortalCreationController mode blacklist` | 将控制模式设为 `blacklist`（黑名单模式） |
-| `/netherPortalCreationController whitelist add <实体>` | 将指定实体类型加入白名单 |
-| `/netherPortalCreationController whitelist remove <实体>` | 将指定实体类型移出白名单 |
+| `/netherPortalCreationController whitelist add <entity>` | 将指定实体类型加入白名单 |
+| `/netherPortalCreationController whitelist remove <entity>` | 将指定实体类型移出白名单 |
 | `/netherPortalCreationController whitelist clear` | 清空白名单 |
-| `/netherPortalCreationController blacklist add <实体>` | 将指定实体类型加入黑名单 |
-| `/netherPortalCreationController blacklist remove <实体>` | 将指定实体类型移出黑名单 |
+| `/netherPortalCreationController blacklist add <entity>` | 将指定实体类型加入黑名单 |
+| `/netherPortalCreationController blacklist remove <entity>` | 将指定实体类型移出黑名单 |
 | `/netherPortalCreationController blacklist clear` | 清空黑名单 |
 
 ### 参数说明
 
 | 参数 | 说明 | 示例 |
 | - | - | - |
-| `<实体>` | 实体类型注册表 ID（支持省略 `minecraft:` 前缀，包含 `minecraft:player`，不支持 `#tag` 或实体选择器）；`add` 校验存在于注册表，`remove` 允许移除已存在于当前名单中的合法资源 ID | `minecraft:player`、`zombie`、`minecraft:item` |
+| `<entity>` | 实体类型注册表 ID（支持省略 `minecraft:` 前缀，包含 `minecraft:player`，不支持 `#tag` 或实体选择器）；`add` 校验存在于注册表，`remove` 允许移除已存在于当前名单中的合法资源 ID | `minecraft:player`、`zombie`、`minecraft:item` |
 
 ### 行为说明
 
