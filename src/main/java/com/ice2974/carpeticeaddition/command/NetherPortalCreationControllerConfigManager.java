@@ -3,8 +3,11 @@ package com.ice2974.carpeticeaddition.command;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonIOException;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -42,6 +45,7 @@ public final class NetherPortalCreationControllerConfigManager {
     private static State state = State.DEFAULT;
     private static boolean writeProtected;
     private static volatile Snapshot currentSnapshot = Snapshot.DEFAULT;
+    private static TempFileWriterOpener tempFileWriterOpener = NetherPortalCreationControllerConfigManager::openTempFileWriter;
 
     private NetherPortalCreationControllerConfigManager() {
     }
@@ -52,6 +56,7 @@ public final class NetherPortalCreationControllerConfigManager {
 
     public static synchronized void initialize(Path configDir) {
         configPath = resolvePath(Objects.requireNonNull(configDir, "configDir"));
+        tempFileWriterOpener = NetherPortalCreationControllerConfigManager::openTempFileWriter;
         writeProtected = false;
         state = load(configPath);
         currentSnapshot = state.toSnapshot();
@@ -59,9 +64,14 @@ public final class NetherPortalCreationControllerConfigManager {
 
     public static synchronized void shutdown() {
         configPath = null;
+        tempFileWriterOpener = NetherPortalCreationControllerConfigManager::openTempFileWriter;
         state = State.DEFAULT;
         writeProtected = false;
         currentSnapshot = Snapshot.DEFAULT;
+    }
+
+    static synchronized void setTempFileWriterOpenerForTest(TempFileWriterOpener writerOpener) {
+        tempFileWriterOpener = Objects.requireNonNull(writerOpener, "writerOpener");
     }
 
     /**
@@ -190,13 +200,23 @@ public final class NetherPortalCreationControllerConfigManager {
         }
     }
 
+    @SuppressWarnings("deprecation") // 使用 setLenient(false) 以兼容 1.21.1–26.4 全部随包 Gson 版本（旧版本无 Strictness）。
     private static State load(Path path) {
         if (Files.notExists(path)) {
             return State.DEFAULT.copy();
         }
 
-        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            JsonElement root = GSON.fromJson(reader, JsonElement.class);
+        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8);
+             JsonReader jsonReader = new JsonReader(reader)) {
+            // 显式关闭宽松解析，确保未加引号键名、单引号或尾随垃圾内容会触发损坏写保护。
+            jsonReader.setLenient(false);
+            if (jsonReader.peek() == JsonToken.END_DOCUMENT) {
+                throw new JsonSyntaxException("Config file is empty");
+            }
+            JsonElement root = GSON.getAdapter(JsonElement.class).read(jsonReader);
+            if (jsonReader.peek() != JsonToken.END_DOCUMENT) {
+                throw new JsonSyntaxException("Unexpected trailing JSON content");
+            }
             if (root == null || !root.isJsonObject()) {
                 throw new JsonSyntaxException("Config root must be a JSON object");
             }
@@ -248,22 +268,29 @@ public final class NetherPortalCreationControllerConfigManager {
         }
     }
 
+    private static Writer openTempFileWriter(Path tempFile) throws IOException {
+        return Files.newBufferedWriter(
+                tempFile,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE
+        );
+    }
+
     private static void save(State updatedState) throws IOException {
         if (configPath == null) {
             throw new IOException("Nether portal creation controller config path has not been initialized");
         }
 
+        Path tempFile = configPath.resolveSibling(FILE_NAME + ".tmp");
         try {
             Files.createDirectories(configPath.getParent());
-            Path tempFile = configPath.resolveSibling(FILE_NAME + ".tmp");
-            try (Writer writer = Files.newBufferedWriter(
-                    tempFile,
-                    StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE,
-                    StandardOpenOption.TRUNCATE_EXISTING,
-                    StandardOpenOption.WRITE
-            )) {
+            try (Writer writer = tempFileWriterOpener.open(tempFile)) {
                 GSON.toJson(new ConfigFileData(updatedState), writer);
+            } catch (JsonIOException exception) {
+                // Gson 会将写出阶段的 IOException 包装为运行时异常 JsonIOException，此处统一转为 IOException。
+                throw new IOException("Failed to serialize nether portal creation controller config", exception);
             }
             try {
                 Files.move(tempFile, configPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -271,9 +298,24 @@ public final class NetherPortalCreationControllerConfigManager {
                 Files.move(tempFile, configPath, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException exception) {
+            deleteTempFileQuietly(tempFile, exception);
             LOGGER.error("Failed to save nether portal creation controller config to {}", configPath, exception);
             throw exception;
         }
+    }
+
+    private static void deleteTempFileQuietly(Path tempFile, IOException primaryException) {
+        try {
+            Files.deleteIfExists(tempFile);
+        } catch (IOException cleanupException) {
+            primaryException.addSuppressed(cleanupException);
+            LOGGER.warn("Failed to clean up temporary config file {}", tempFile, cleanupException);
+        }
+    }
+
+    @FunctionalInterface
+    interface TempFileWriterOpener {
+        Writer open(Path tempFile) throws IOException;
     }
 
     public enum Mode {

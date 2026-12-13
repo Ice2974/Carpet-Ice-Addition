@@ -10,15 +10,19 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.FilterWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -111,9 +115,20 @@ class NetherPortalCreationControllerConfigManagerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "",
+            "   \n",
             "{\"mode\":",
             "null",
             "[]",
+            "{mode:'whitelist',whitelist:[]}",
+            "{mode:whitelist}",
+            "{\"mode\":'whitelist'}",
+            "{\"mode\":\"whitelist\",}",
+            "{\"mode\":\"vanilla\"} trailing",
+            "{\"mode\":\"vanilla\"} {\"mode\":\"whitelist\"}",
+            "{\"mode\":\"vanilla\"} 123",
+            "{\"mode\":\"vanilla\"} // comment",
+            "/* comment */ {\"mode\":\"vanilla\"}",
             "{\"mode\":\"creative\",\"whitelist\":[\"minecraft:player\"]}",
             "{\"mode\":\"\",\"blacklist\":[\"minecraft:zombie\"]}",
             "{\"mode\":null}",
@@ -134,8 +149,8 @@ class NetherPortalCreationControllerConfigManagerTest {
             assertEquals(invalidContent, Files.readString(path));
         }
 
-        // 修复后重启恢复可写
-        Files.writeString(path, "{\"mode\":\"whitelist\",\"whitelist\":[\"player\"],\"blacklist\":[]}");
+        // 修复后重启恢复可写（允许标准 JSON 末尾带空白符）
+        Files.writeString(path, "{\"mode\":\"whitelist\",\"whitelist\":[\"player\"],\"blacklist\":[]}  \n");
         NetherPortalCreationControllerConfigManager.initialize(configDir);
         assertFalse(NetherPortalCreationControllerConfigManager.isWriteProtected());
         assertEquals(
@@ -190,6 +205,66 @@ class NetherPortalCreationControllerConfigManagerTest {
                 new Snapshot(Mode.WHITELIST, Set.of("minecraft:player"), Set.of()),
                 NetherPortalCreationControllerConfigManager.snapshot()
         );
+    }
+
+    @Test
+    void writerIoExceptionDuringSerializationThrowsIoExceptionAndCleansUpTempFile() throws IOException {
+        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.WHITELIST));
+        assertTrue(NetherPortalCreationControllerConfigManager.addEntity(ListType.WHITELIST, "minecraft:player"));
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path tempFile = path.resolveSibling("nether_portal_creation_controller.json.tmp");
+        String original = Files.readString(path);
+        Snapshot originalSnapshot = NetherPortalCreationControllerConfigManager.snapshot();
+
+        NetherPortalCreationControllerConfigManager.setTempFileWriterOpenerForTest(file -> new FilterWriter(Files.newBufferedWriter(
+                file,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE
+        )) {
+            @Override
+            public void write(String str, int off, int len) throws IOException {
+                throw new IOException("Simulated write failure");
+            }
+
+            @Override
+            public void write(char[] cbuf, int off, int len) throws IOException {
+                throw new IOException("Simulated write failure");
+            }
+
+            @Override
+            public void write(int c) throws IOException {
+                throw new IOException("Simulated write failure");
+            }
+        });
+
+        IOException thrown = assertThrows(
+                IOException.class,
+                () -> NetherPortalCreationControllerConfigManager.setMode(Mode.BLACKLIST)
+        );
+        assertNotNull(thrown.getCause());
+        assertFalse(Files.exists(tempFile));
+        assertEquals(original, Files.readString(path));
+        assertEquals(originalSnapshot, NetherPortalCreationControllerConfigManager.snapshot());
+    }
+
+    @Test
+    void moveFailureCleansUpTempFileWithoutUpdatingSnapshot() throws IOException {
+        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.WHITELIST));
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path tempFile = path.resolveSibling("nether_portal_creation_controller.json.tmp");
+        Snapshot originalSnapshot = NetherPortalCreationControllerConfigManager.snapshot();
+
+        Files.delete(path);
+        Files.createDirectory(path);
+        Files.writeString(path.resolve("keep.txt"), "non-empty");
+
+        assertThrows(IOException.class, () -> NetherPortalCreationControllerConfigManager.setMode(Mode.BLACKLIST));
+        assertFalse(Files.exists(tempFile));
+        assertEquals(originalSnapshot, NetherPortalCreationControllerConfigManager.snapshot());
     }
 
     private static void assertAllMutationsRejectedWithWriteProtection() {
