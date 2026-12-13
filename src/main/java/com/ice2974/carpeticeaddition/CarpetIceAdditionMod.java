@@ -25,6 +25,8 @@ import com.ice2974.carpeticeaddition.command.KillItemCommand;
 import com.ice2974.carpeticeaddition.command.KillItemConfigManager;
 import com.ice2974.carpeticeaddition.command.MachineStatusCommand;
 import com.ice2974.carpeticeaddition.command.MachineStatusConfigManager;
+import com.ice2974.carpeticeaddition.command.NetherPortalCreationControllerCommand;
+import com.ice2974.carpeticeaddition.command.NetherPortalCreationControllerConfigManager;
 import com.ice2974.carpeticeaddition.command.WeakloadCommand;
 import com.ice2974.carpeticeaddition.command.WeakloadManager;
 import net.fabricmc.api.ModInitializer;
@@ -78,6 +80,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         CarpetServer.settingsManager.registerRuleObserver((source, rule, userInput) -> {
             String ruleName = rule.name();
             if ("commandKillItem".equals(ruleName) || "commandMachineStatus".equals(ruleName)
+                    || "commandNetherPortalCreationController".equals(ruleName)
                     || "commandWeakload".equals(ruleName)) {
                 MinecraftServer server = source != null ? source.getServer() : CarpetServer.minecraft_server;
                 if (server != null) {
@@ -168,6 +171,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext commandBuildContext) {
         KillItemCommand.register(dispatcher);
         MachineStatusCommand.register(dispatcher);
+        NetherPortalCreationControllerCommand.register(dispatcher);
         WeakloadCommand.register(dispatcher);
     }
 
@@ -177,6 +181,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         BetterTridentDespawnEpoch.startServerSession();
         KillItemConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         MachineStatusConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
+        NetherPortalCreationControllerConfigManager.initialize();
         WeakloadManager.initialize(server.getWorldPath(LevelResource.ROOT));
         VillagerEventsRuntime.onServerLoaded(server);
         DeltaruneEasterEggs.onServerLoaded();
@@ -212,6 +217,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         VillagerEventsRuntime.onServerClosed(server);
         KillItemConfigManager.shutdown();
         MachineStatusConfigManager.shutdown();
+        NetherPortalCreationControllerConfigManager.shutdown();
         WeakloadManager.shutdown();
         DeltaruneEasterEggs.onServerClosed();
         try {
