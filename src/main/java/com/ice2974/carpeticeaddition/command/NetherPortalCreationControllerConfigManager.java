@@ -15,9 +15,12 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -206,35 +209,39 @@ public final class NetherPortalCreationControllerConfigManager {
             return State.DEFAULT.copy();
         }
 
-        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8);
-             JsonReader jsonReader = new JsonReader(reader)) {
-            // 显式关闭宽松解析，确保未加引号键名、单引号或尾随垃圾内容会触发损坏写保护。
-            jsonReader.setLenient(false);
-            if (jsonReader.peek() == JsonToken.END_DOCUMENT) {
-                throw new JsonSyntaxException("Config file is empty");
-            }
-            JsonElement root = GSON.getAdapter(JsonElement.class).read(jsonReader);
-            if (jsonReader.peek() != JsonToken.END_DOCUMENT) {
-                throw new JsonSyntaxException("Unexpected trailing JSON content");
-            }
-            if (root == null || !root.isJsonObject()) {
-                throw new JsonSyntaxException("Config root must be a JSON object");
-            }
-
-            JsonObject object = root.getAsJsonObject();
-            Mode loadedMode = Mode.VANILLA;
-            if (object.has("mode")) {
-                JsonElement modeElement = object.get("mode");
-                if (!modeElement.isJsonPrimitive() || !modeElement.getAsJsonPrimitive().isString()) {
-                    throw new IllegalArgumentException("Field 'mode' must be a string");
+        try {
+            String rawContent = readUtf8Strictly(path);
+            // Gson 2.10.1 的 setLenient(false) 与 2.11+ 的 LEGACY_STRICT 仍允许字符串字面量内含裸控制字符，先按 RFC 8259 预检。
+            validateNoUnescapedControlCharactersInStrings(rawContent);
+            try (JsonReader jsonReader = new JsonReader(new StringReader(rawContent))) {
+                // 显式关闭宽松解析，确保未加引号键名、单引号或尾随垃圾内容会触发损坏写保护。
+                jsonReader.setLenient(false);
+                if (jsonReader.peek() == JsonToken.END_DOCUMENT) {
+                    throw new JsonSyntaxException("Config file is empty");
                 }
-                loadedMode = Mode.fromConfigValue(modeElement.getAsString());
-            }
+                JsonElement root = GSON.getAdapter(JsonElement.class).read(jsonReader);
+                if (jsonReader.peek() != JsonToken.END_DOCUMENT) {
+                    throw new JsonSyntaxException("Unexpected trailing JSON content");
+                }
+                if (root == null || !root.isJsonObject()) {
+                    throw new JsonSyntaxException("Config root must be a JSON object");
+                }
 
-            State loaded = new State(loadedMode, new LinkedHashSet<>(), new LinkedHashSet<>());
-            readEntityList(object, "whitelist", loaded.whitelist, path);
-            readEntityList(object, "blacklist", loaded.blacklist, path);
-            return loaded;
+                JsonObject object = root.getAsJsonObject();
+                Mode loadedMode = Mode.VANILLA;
+                if (object.has("mode")) {
+                    JsonElement modeElement = object.get("mode");
+                    if (!modeElement.isJsonPrimitive() || !modeElement.getAsJsonPrimitive().isString()) {
+                        throw new IllegalArgumentException("Field 'mode' must be a string");
+                    }
+                    loadedMode = Mode.fromConfigValue(modeElement.getAsString());
+                }
+
+                State loaded = new State(loadedMode, new LinkedHashSet<>(), new LinkedHashSet<>());
+                readEntityList(object, "whitelist", loaded.whitelist, path);
+                readEntityList(object, "blacklist", loaded.blacklist, path);
+                return loaded;
+            }
         } catch (Exception exception) {
             writeProtected = true;
             LOGGER.error(
@@ -243,6 +250,38 @@ public final class NetherPortalCreationControllerConfigManager {
                     exception
             );
             return State.DEFAULT.copy();
+        }
+    }
+
+    private static String readUtf8Strictly(Path path) throws IOException {
+        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            StringWriter writer = new StringWriter();
+            reader.transferTo(writer);
+            return writer.toString();
+        }
+    }
+
+    private static void validateNoUnescapedControlCharactersInStrings(String json) {
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = 0; i < json.length(); i++) {
+            char ch = json.charAt(i);
+            if (!inString) {
+                if (ch == '"') {
+                    inString = true;
+                }
+                continue;
+            }
+            if (ch < 0x20) {
+                throw new JsonSyntaxException("Unescaped control character in JSON string literal");
+            }
+            if (escaped) {
+                escaped = false;
+            } else if (ch == '\\') {
+                escaped = true;
+            } else if (ch == '"') {
+                inString = false;
+            }
         }
     }
 
@@ -284,9 +323,11 @@ public final class NetherPortalCreationControllerConfigManager {
         }
 
         Path tempFile = configPath.resolveSibling(FILE_NAME + ".tmp");
+        boolean tempFileOpened = false;
         try {
             Files.createDirectories(configPath.getParent());
             try (Writer writer = tempFileWriterOpener.open(tempFile)) {
+                tempFileOpened = true;
                 GSON.toJson(new ConfigFileData(updatedState), writer);
             } catch (JsonIOException exception) {
                 // Gson 会将写出阶段的 IOException 包装为运行时异常 JsonIOException，此处统一转为 IOException。
@@ -298,7 +339,9 @@ public final class NetherPortalCreationControllerConfigManager {
                 Files.move(tempFile, configPath, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException exception) {
-            deleteTempFileQuietly(tempFile, exception);
+            if (tempFileOpened) {
+                deleteTempFileQuietly(tempFile, exception);
+            }
             LOGGER.error("Failed to save nether portal creation controller config to {}", configPath, exception);
             throw exception;
         }
@@ -306,7 +349,9 @@ public final class NetherPortalCreationControllerConfigManager {
 
     private static void deleteTempFileQuietly(Path tempFile, IOException primaryException) {
         try {
-            Files.deleteIfExists(tempFile);
+            if (Files.isRegularFile(tempFile, LinkOption.NOFOLLOW_LINKS)) {
+                Files.deleteIfExists(tempFile);
+            }
         } catch (IOException cleanupException) {
             primaryException.addSuppressed(cleanupException);
             LOGGER.warn("Failed to clean up temporary config file {}", tempFile, cleanupException);

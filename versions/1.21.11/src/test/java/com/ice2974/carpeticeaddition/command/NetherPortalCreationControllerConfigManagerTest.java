@@ -129,6 +129,11 @@ class NetherPortalCreationControllerConfigManagerTest {
             "{\"mode\":\"vanilla\"} 123",
             "{\"mode\":\"vanilla\"} // comment",
             "/* comment */ {\"mode\":\"vanilla\"}",
+            "{\"mode\":\"whitelist\",\"whitelist\":[\"minecraft:player\n\"]}",
+            "{\"mode\":\"whitelist\",\"whitelist\":[\"minecraft:player\t\"]}",
+            "{\"mode\":\"whitelist\",\"whitelist\":[\"minecraft:player\r\"]}",
+            "{\"mode\":\"whitelist\",\"whitelist\":[\"minecraft:player\0\"]}",
+            "{\"mode\":\"whitelist\",\"whitelist\":[\"minecraft:player\\\n\"]}",
             "{\"mode\":\"creative\",\"whitelist\":[\"minecraft:player\"]}",
             "{\"mode\":\"\",\"blacklist\":[\"minecraft:zombie\"]}",
             "{\"mode\":null}",
@@ -151,6 +156,26 @@ class NetherPortalCreationControllerConfigManagerTest {
 
         // 修复后重启恢复可写（允许标准 JSON 末尾带空白符）
         Files.writeString(path, "{\"mode\":\"whitelist\",\"whitelist\":[\"player\"],\"blacklist\":[]}  \n");
+        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        assertFalse(NetherPortalCreationControllerConfigManager.isWriteProtected());
+        assertEquals(
+                new Snapshot(Mode.WHITELIST, Set.of("minecraft:player"), Set.of()),
+                NetherPortalCreationControllerConfigManager.snapshot()
+        );
+    }
+
+    @Test
+    void validJsonWithEscapedQuotesAndBackslashesLoadsWithoutWriteProtection() throws IOException {
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Files.createDirectories(path.getParent());
+        String validContent = "{\n"
+                + "\t\"note\": \"escaped \\\\\",\n"
+                + "\t\"mode\": \"whitelist\",\n"
+                + "\t\"whitelist\": [\"quote \\\" ignored\", \"minecraft:player\"],\n"
+                + "\t\"blacklist\": []\n"
+                + "}\n";
+        Files.writeString(path, validContent);
+
         NetherPortalCreationControllerConfigManager.initialize(configDir);
         assertFalse(NetherPortalCreationControllerConfigManager.isWriteProtected());
         assertEquals(
@@ -196,10 +221,12 @@ class NetherPortalCreationControllerConfigManagerTest {
         assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.WHITELIST));
         assertTrue(NetherPortalCreationControllerConfigManager.addEntity(ListType.WHITELIST, "minecraft:player"));
         Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path tempDir = path.resolveSibling("nether_portal_creation_controller.json.tmp");
         String original = Files.readString(path);
-        Files.createDirectory(path.resolveSibling("nether_portal_creation_controller.json.tmp"));
+        Files.createDirectory(tempDir);
 
         assertThrows(IOException.class, () -> NetherPortalCreationControllerConfigManager.setMode(Mode.BLACKLIST));
+        assertTrue(Files.isDirectory(tempDir));
         assertEquals(original, Files.readString(path));
         assertEquals(
                 new Snapshot(Mode.WHITELIST, Set.of("minecraft:player"), Set.of()),
