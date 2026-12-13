@@ -78,6 +78,8 @@
     { "name": "MobVillagerConversionLevelSpawnMixin", "side": "common", "onlyMc": "1.21.1" },
     { "name": "MobVillagerConversionMixin", "side": "common", "minMc": "1.21.3" },
     { "name": "NameTagItemDuplicateNamingFixMixin", "side": "common" },
+    { "name": "NetherPortalCreationControllerDimensionTransitionMixin", "side": "common", "onlyMc": "1.21.1" },
+    { "name": "NetherPortalCreationControllerMixin", "side": "common", "minMc": "1.21.3" },
     { "name": "NyliumDecayMixin", "side": "common" },
     { "name": "OneShotIronGolemOptimizationMixin", "side": "common" },
     { "name": "PiglinMobsSpawnWithoutSpearsMixin", "side": "common", "minMc": "1.21.11" },
