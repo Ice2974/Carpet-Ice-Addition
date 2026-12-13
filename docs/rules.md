@@ -479,6 +479,15 @@
 - 可选值: `false`, `true`
 - 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
+### 音波击杀掉落回响碎片 (sonicBoomDropsEchoShards)
+
+被坚守者音波攻击直接杀死且满足原版战利品掉落条件的非玩家生物会额外掉落一个回响碎片。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`
+
 ### 刷怪笼忽略隐身玩家 (spawnersIgnoreInvisiblePlayers)
 
 普通刷怪笼、试炼刷怪笼和不祥试炼刷怪笼在判定附近玩家时会忽略隐身玩家。

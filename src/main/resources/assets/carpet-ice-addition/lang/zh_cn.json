@@ -274,6 +274,8 @@
   "carpet.rule.tuffFromBubbleColumns.desc": "岩浆向下流入下沉气泡柱时生成凝灰岩",
   "carpet.rule.cinnabarFromGeysers.name": "间歇泉生成朱砂",
   "carpet.rule.cinnabarFromGeysers.desc": "活跃的间歇泉每秒将其水柱侧面的一块普通硫磺转化为朱砂",
+  "carpet.rule.sonicBoomDropsEchoShards.name": "音波击杀掉落回响碎片",
+  "carpet.rule.sonicBoomDropsEchoShards.desc": "被坚守者音波攻击直接杀死且满足原版战利品掉落条件的非玩家生物会额外掉落一个回响碎片",
   "carpet.rule.carpetIceAdditionEasterEgg.name": "冰毯彩蛋",
   "carpet.rule.carpetIceAdditionEasterEgg.desc": "控制所有隐藏彩蛋是否触发"
 }

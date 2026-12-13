@@ -218,5 +218,6 @@
   "carpet.rule.toughAnvil.desc": "Prevents anvils from being damaged by use or falling, with options to protect only against use or only against falling",
   "carpet.rule.tuffFromBubbleColumns.desc": "Lava flowing downward into a downward bubble column generates tuff",
   "carpet.rule.cinnabarFromGeysers.desc": "Active geysers convert one adjacent sulfur block into cinnabar every second",
+  "carpet.rule.sonicBoomDropsEchoShards.desc": "Non-player mobs directly killed by a warden's sonic boom drop one additional echo shard if vanilla loot-dropping conditions are met",
   "carpet.rule.carpetIceAdditionEasterEgg.desc": "Controls whether all hidden easter eggs trigger"
 }

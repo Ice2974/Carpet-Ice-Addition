@@ -479,6 +479,15 @@ Drops 1 regular ice when broken using any tool with the Silk Touch enchantment.
 - Possible values: `false`, `true`
 - Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
+### sonicBoomDropsEchoShards
+
+Non-player mobs directly killed by a warden's sonic boom drop one additional echo shard if vanilla loot-dropping conditions are met.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`
+
 ### spawnersIgnoreInvisiblePlayers
 
 Normal spawners, trial spawners, and ominous trial spawners ignore invisible players when checking nearby players.
