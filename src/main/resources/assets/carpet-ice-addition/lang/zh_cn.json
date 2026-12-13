@@ -270,6 +270,8 @@
   "carpet.rule.voidDamageTriggersTotem.desc": "允许虚空伤害触发不死图腾",
   "carpet.rule.toughAnvil.name": "坚韧的铁砧",
   "carpet.rule.toughAnvil.desc": "阻止铁砧因使用或坠落而损坏，可配置仅阻止使用或仅阻止坠落",
+  "carpet.rule.tuffFromBubbleColumns.name": "气泡柱生成凝灰岩",
+  "carpet.rule.tuffFromBubbleColumns.desc": "岩浆向下流入下沉气泡柱时生成凝灰岩",
   "carpet.rule.carpetIceAdditionEasterEgg.name": "冰毯彩蛋",
   "carpet.rule.carpetIceAdditionEasterEgg.desc": "控制所有隐藏彩蛋是否触发"
 }

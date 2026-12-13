@@ -188,6 +188,9 @@ public final class CarpetIceAdditionSettings {
         return "true".equals(toughAnvil) || "fallOnly".equals(toughAnvil);
     }
 
+    @Rule(categories = {ICE, FEATURE})
+    public static boolean tuffFromBubbleColumns = false;
+
     @Rule(categories = {ICE})
     public static boolean carpetIceAdditionEasterEgg = true;
 }

@@ -501,6 +501,15 @@ Prevents anvils from being damaged by use or falling, with options to protect on
 - Possible values: `false`, `true`, `useOnly`, `fallOnly`
 - Categories: `ICE`, `FEATURE`
 
+### tuffFromBubbleColumns
+
+Lava flowing downward into a downward bubble column generates tuff.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`
+
 ### villagerTradingOptimization
 
 Naming a villager trade trims its AI to the minimum behavior set required by a fixed trading hall.

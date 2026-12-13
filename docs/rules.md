@@ -501,6 +501,15 @@
 - 可选值: `false`, `true`, `useOnly`, `fallOnly`
 - 分类: `ICE`, `FEATURE`
 
+### 气泡柱生成凝灰岩 (tuffFromBubbleColumns)
+
+岩浆向下流入下沉气泡柱时生成凝灰岩。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`
+
 ### 村民交易优化 (villagerTradingOptimization)
 
 当村民被命名为 trade 时，将其 AI 精简为面向固定式村民交易所的最小行为集。
