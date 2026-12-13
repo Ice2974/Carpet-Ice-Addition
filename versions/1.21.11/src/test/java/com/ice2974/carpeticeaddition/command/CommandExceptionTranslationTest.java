@@ -56,7 +56,7 @@ class CommandExceptionTranslationTest {
         assertEquals("保存 /machineStatus 数据失败，请查看服务器日志", zh.get(MACHINE_STATUS_SAVE_FAILED));
         assertEquals("保存 /netherPortalCreationController 配置失败，请查看服务器日志", zh.get(NETHER_PORTAL_CONTROLLER_SAVE_FAILED));
         assertEquals(
-                "下界门创建控制配置已因读取失败进入保护模式，请检查服务器日志并在修复配置文件后重启服务器",
+                "下界门创建控制配置已因读取失败进入保护模式，请检查服务器日志并在修复配置文件后重启服务器或重新进入该存档",
                 zh.get(NETHER_PORTAL_CONTROLLER_PROTECTED)
         );
 
@@ -76,7 +76,7 @@ class CommandExceptionTranslationTest {
                 en.get(NETHER_PORTAL_CONTROLLER_SAVE_FAILED)
         );
         assertEquals(
-                "Nether portal creation controller config is in protection mode after a read failure. Check the server log and restart the server after fixing the config file",
+                "Nether portal creation controller config is in protection mode after a read failure. Check the server log and restart the server or re-enter the world after fixing the config file",
                 en.get(NETHER_PORTAL_CONTROLLER_PROTECTED)
         );
     }

@@ -181,7 +181,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         BetterTridentDespawnEpoch.startServerSession();
         KillItemConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         MachineStatusConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
-        NetherPortalCreationControllerConfigManager.initialize();
+        NetherPortalCreationControllerConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         WeakloadManager.initialize(server.getWorldPath(LevelResource.ROOT));
         VillagerEventsRuntime.onServerLoaded(server);
         DeltaruneEasterEggs.onServerLoaded();

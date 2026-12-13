@@ -119,8 +119,8 @@ If machine configuration loading fails, empty records are used temporarily and f
 - Blocked entities silently remain in the original dimension without creating a portal, emitting error logs, or sending chat messages; matching uses the entity type of the entity evaluated by the portal exit logic.
 - Defaults to `vanilla` mode with empty whitelist and blacklist: `vanilla` keeps vanilla behavior; `whitelist` allows only listed entity types to create portals (an empty whitelist blocks all entities); `blacklist` blocks listed entity types from creating portals (an empty blacklist allows all entities).
 - Setting `commandNetherPortalCreationController` to `false` only disables the command; the persisted mode and lists remain active.
-- Persists globally per instance at `<instance>/config/carpet-ice-addition/nether_portal_creation_controller.json` (shared across worlds in the same instance), created upon the first command modification.
-- If reading fails on startup due to malformed JSON or an invalid `mode` value, an error is logged, the controller falls back to `vanilla` with empty lists, and write protection is enabled to reject subsequent command writes until the file is fixed and the server is restarted.
+- Persists per world at `carpet-ice-addition/nether_portal_creation_controller.json` under the world directory (stored independently for each world), created upon the first command modification.
+- If reading fails when loading a world due to malformed JSON or an invalid `mode` value, an error is logged, the controller falls back to `vanilla` with empty lists, and write protection is enabled to reject subsequent command writes until the file is fixed and the server is restarted or the world is re-entered.
 
 ## /weakload
 

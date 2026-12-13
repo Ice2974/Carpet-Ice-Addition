@@ -119,8 +119,8 @@
 - 被拦截的实体会静默取消本次在目标维度建门与传送，留在原维度，不刷错误日志或聊天提示；按实际进入传送门判定逻辑的实体类型匹配。
 - 默认模式为 `vanilla`，白名单与黑名单默认均为空：`vanilla` 保持原版行为；`whitelist` 仅允许白名单内实体建门（白名单为空时禁止所有实体建门）；`blacklist` 仅禁止黑名单内实体建门（黑名单为空时允许所有实体建门）。
 - 将规则 `commandNetherPortalCreationController` 设为 `false` 仅禁用该命令，已持久化的模式与黑白名单配置继续生效。
-- 配置以实例级全局文件持久化在 `<实例目录>/config/carpet-ice-addition/nether_portal_creation_controller.json`（同一实例下不同存档共享），在首次通过命令修改配置时创建。
-- 启动加载时若遇到 JSON 损坏或非法 `mode` 值，会记录错误日志并进入写保护模式，暂按 `vanilla` 模式与空名单运行并拒绝后续命令写入，直到人工修复配置文件并重启服务器。
+- 配置按存档独立保存在世界目录下的 `carpet-ice-addition/nether_portal_creation_controller.json` 中（不同存档相互独立），在首次通过命令修改配置时创建。
+- 加载存档时若遇到 JSON 损坏或非法 `mode` 值，会记录错误日志并进入写保护模式，暂按 `vanilla` 模式与空名单运行并拒绝后续命令写入，直到人工修复配置文件并重启服务器或重新进入该存档。
 
 ## /weakload
 

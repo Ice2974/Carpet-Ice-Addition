@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NetherPortalCreationControllerConfigManagerTest {
     @TempDir
-    Path configDir;
+    Path saveRoot;
 
     @AfterEach
     void shutdown() {
@@ -49,8 +49,9 @@ class NetherPortalCreationControllerConfigManagerTest {
 
     @Test
     void missingFileIsNotCreatedUntilFirstMutationAndReloadsPersistedState() throws IOException {
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
-        Path configFile = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
+        Path configFile = NetherPortalCreationControllerConfigManager.resolvePath(saveRoot);
+        assertEquals(saveRoot.resolve("carpet-ice-addition").resolve("nether_portal_creation_controller.json"), configFile);
         assertFalse(Files.exists(configFile));
         assertFalse(NetherPortalCreationControllerConfigManager.setMode(Mode.VANILLA));
         assertFalse(NetherPortalCreationControllerConfigManager.clearList(ListType.WHITELIST));
@@ -65,7 +66,7 @@ class NetherPortalCreationControllerConfigManagerTest {
         assertTrue(NetherPortalCreationControllerConfigManager.addEntity(ListType.WHITELIST, "modid:custom_mob"));
 
         NetherPortalCreationControllerConfigManager.shutdown();
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
 
         Snapshot reloaded = NetherPortalCreationControllerConfigManager.snapshot();
         assertEquals(
@@ -81,7 +82,7 @@ class NetherPortalCreationControllerConfigManagerTest {
 
     @Test
     void modeAndEmptyListSemanticsMatchSpecification() throws IOException {
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
 
         // vanilla 模式：始终放行
         Snapshot vanilla = NetherPortalCreationControllerConfigManager.snapshot();
@@ -141,12 +142,12 @@ class NetherPortalCreationControllerConfigManagerTest {
             "{\"mode\":\"whitelist\",\"whitelist\":\"not-an-array\"}"
     })
     void malformedJsonOrInvalidModeEntersWriteProtectionAndFallsBackToVanilla(String invalidContent) throws IOException {
-        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(saveRoot);
         Files.createDirectories(path.getParent());
         Files.writeString(path, invalidContent);
 
         for (int attempt = 0; attempt < 2; attempt++) {
-            NetherPortalCreationControllerConfigManager.initialize(configDir);
+            NetherPortalCreationControllerConfigManager.initialize(saveRoot);
             assertTrue(NetherPortalCreationControllerConfigManager.isWriteProtected());
             assertEquals(Snapshot.DEFAULT, NetherPortalCreationControllerConfigManager.snapshot());
             assertTrue(NetherPortalCreationControllerConfigManager.snapshot().allowsEntityId("minecraft:zombie"));
@@ -154,9 +155,9 @@ class NetherPortalCreationControllerConfigManagerTest {
             assertEquals(invalidContent, Files.readString(path));
         }
 
-        // 修复后重启恢复可写（允许标准 JSON 末尾带空白符）
+        // 修复后重启服务器或重新进入存档恢复可写（允许标准 JSON 末尾带空白符）
         Files.writeString(path, "{\"mode\":\"whitelist\",\"whitelist\":[\"player\"],\"blacklist\":[]}  \n");
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
         assertFalse(NetherPortalCreationControllerConfigManager.isWriteProtected());
         assertEquals(
                 new Snapshot(Mode.WHITELIST, Set.of("minecraft:player"), Set.of()),
@@ -166,7 +167,7 @@ class NetherPortalCreationControllerConfigManagerTest {
 
     @Test
     void validJsonWithEscapedQuotesAndBackslashesLoadsWithoutWriteProtection() throws IOException {
-        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(saveRoot);
         Files.createDirectories(path.getParent());
         String validContent = "{\n"
                 + "\t\"note\": \"escaped \\\\\",\n"
@@ -176,7 +177,7 @@ class NetherPortalCreationControllerConfigManagerTest {
                 + "}\n";
         Files.writeString(path, validContent);
 
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
         assertFalse(NetherPortalCreationControllerConfigManager.isWriteProtected());
         assertEquals(
                 new Snapshot(Mode.WHITELIST, Set.of("minecraft:player"), Set.of()),
@@ -186,18 +187,18 @@ class NetherPortalCreationControllerConfigManagerTest {
 
     @Test
     void ioFailureProtectsExistingFileUntilSuccessfulReinitialization() throws IOException {
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
         assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.BLACKLIST));
         assertTrue(NetherPortalCreationControllerConfigManager.addEntity(ListType.BLACKLIST, "minecraft:item"));
         NetherPortalCreationControllerConfigManager.shutdown();
 
-        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(saveRoot);
         Path backup = path.resolveSibling("original.json");
         Files.move(path, backup);
         byte[] original = Files.readAllBytes(backup);
 
         Files.createDirectory(path);
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
         assertTrue(NetherPortalCreationControllerConfigManager.isWriteProtected());
         assertEquals(Snapshot.DEFAULT, NetherPortalCreationControllerConfigManager.snapshot());
         Files.delete(path);
@@ -207,7 +208,7 @@ class NetherPortalCreationControllerConfigManagerTest {
         assertArrayEquals(original, Files.readAllBytes(path));
         assertFalse(Files.exists(path.resolveSibling("nether_portal_creation_controller.json.tmp")));
 
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
         assertFalse(NetherPortalCreationControllerConfigManager.isWriteProtected());
         assertEquals(
                 new Snapshot(Mode.BLACKLIST, Set.of(), Set.of("minecraft:item")),
@@ -217,10 +218,10 @@ class NetherPortalCreationControllerConfigManagerTest {
 
     @Test
     void failedSaveDoesNotChangeSnapshotOrExistingFile() throws IOException {
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
         assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.WHITELIST));
         assertTrue(NetherPortalCreationControllerConfigManager.addEntity(ListType.WHITELIST, "minecraft:player"));
-        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(saveRoot);
         Path tempDir = path.resolveSibling("nether_portal_creation_controller.json.tmp");
         String original = Files.readString(path);
         Files.createDirectory(tempDir);
@@ -236,10 +237,10 @@ class NetherPortalCreationControllerConfigManagerTest {
 
     @Test
     void writerIoExceptionDuringSerializationThrowsIoExceptionAndCleansUpTempFile() throws IOException {
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
         assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.WHITELIST));
         assertTrue(NetherPortalCreationControllerConfigManager.addEntity(ListType.WHITELIST, "minecraft:player"));
-        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(saveRoot);
         Path tempFile = path.resolveSibling("nether_portal_creation_controller.json.tmp");
         String original = Files.readString(path);
         Snapshot originalSnapshot = NetherPortalCreationControllerConfigManager.snapshot();
@@ -279,9 +280,9 @@ class NetherPortalCreationControllerConfigManagerTest {
 
     @Test
     void moveFailureCleansUpTempFileWithoutUpdatingSnapshot() throws IOException {
-        NetherPortalCreationControllerConfigManager.initialize(configDir);
+        NetherPortalCreationControllerConfigManager.initialize(saveRoot);
         assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.WHITELIST));
-        Path path = NetherPortalCreationControllerConfigManager.resolvePath(configDir);
+        Path path = NetherPortalCreationControllerConfigManager.resolvePath(saveRoot);
         Path tempFile = path.resolveSibling("nether_portal_creation_controller.json.tmp");
         Snapshot originalSnapshot = NetherPortalCreationControllerConfigManager.snapshot();
 
@@ -292,6 +293,32 @@ class NetherPortalCreationControllerConfigManagerTest {
         assertThrows(IOException.class, () -> NetherPortalCreationControllerConfigManager.setMode(Mode.BLACKLIST));
         assertFalse(Files.exists(tempFile));
         assertEquals(originalSnapshot, NetherPortalCreationControllerConfigManager.snapshot());
+    }
+
+    @Test
+    void configurationsAreIsolatedPerSaveRoot() throws IOException {
+        Path saveA = saveRoot.resolve("world-a");
+        Path saveB = saveRoot.resolve("world-b");
+
+        NetherPortalCreationControllerConfigManager.initialize(saveA);
+        assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.WHITELIST));
+        assertTrue(NetherPortalCreationControllerConfigManager.addEntity(ListType.WHITELIST, "minecraft:player"));
+        assertTrue(Files.exists(saveA.resolve("carpet-ice-addition").resolve("nether_portal_creation_controller.json")));
+
+        // 切换到另一存档时不会继承前一个存档的配置，写入也各自独立落盘
+        NetherPortalCreationControllerConfigManager.initialize(saveB);
+        assertEquals(Snapshot.DEFAULT, NetherPortalCreationControllerConfigManager.snapshot());
+        assertFalse(Files.exists(saveB.resolve("carpet-ice-addition").resolve("nether_portal_creation_controller.json")));
+
+        assertTrue(NetherPortalCreationControllerConfigManager.setMode(Mode.BLACKLIST));
+        assertTrue(NetherPortalCreationControllerConfigManager.addEntity(ListType.BLACKLIST, "minecraft:zombie"));
+        assertTrue(Files.exists(saveB.resolve("carpet-ice-addition").resolve("nether_portal_creation_controller.json")));
+
+        NetherPortalCreationControllerConfigManager.initialize(saveA);
+        assertEquals(
+                new Snapshot(Mode.WHITELIST, Set.of("minecraft:player"), Set.of()),
+                NetherPortalCreationControllerConfigManager.snapshot()
+        );
     }
 
     private static void assertAllMutationsRejectedWithWriteProtection() {

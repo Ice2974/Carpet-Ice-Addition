@@ -161,7 +161,7 @@
   "command.carpet-ice-addition.nether_portal_creation_controller.error.invalid_identifier": "Invalid resource id: %s",
   "command.carpet-ice-addition.nether_portal_creation_controller.error.entity_not_found": "Entity type %s does not exist",
   "command.carpet-ice-addition.nether_portal_creation_controller.error.config_save_failed": "Failed to save /netherPortalCreationController config. Check the server log",
-  "command.carpet-ice-addition.nether_portal_creation_controller.error.config_protected": "Nether portal creation controller config is in protection mode after a read failure. Check the server log and restart the server after fixing the config file",
+  "command.carpet-ice-addition.nether_portal_creation_controller.error.config_protected": "Nether portal creation controller config is in protection mode after a read failure. Check the server log and restart the server or re-enter the world after fixing the config file",
   "command.carpet-ice-addition.nether_portal_creation_controller.mode.updated": "Set nether portal creation controller mode to %s",
   "command.carpet-ice-addition.nether_portal_creation_controller.mode.unchanged": "Nether portal creation controller mode is already %s",
   "command.carpet-ice-addition.nether_portal_creation_controller.whitelist.added": "Added %s to the whitelist",

@@ -8,7 +8,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,8 +30,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 管理 /netherPortalCreationController 的全局配置持久化与无锁只读快照。
- * 配置文件位于 &lt;实例目录&gt;/config/carpet-ice-addition/nether_portal_creation_controller.json。
+ * 管理 /netherPortalCreationController 的存档级配置持久化与无锁只读快照。
+ * 配置文件位于 &lt;存档目录&gt;/carpet-ice-addition/nether_portal_creation_controller.json。
  */
 public final class NetherPortalCreationControllerConfigManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(NetherPortalCreationControllerConfigManager.class);
@@ -53,12 +52,8 @@ public final class NetherPortalCreationControllerConfigManager {
     private NetherPortalCreationControllerConfigManager() {
     }
 
-    public static synchronized void initialize() {
-        initialize(FabricLoader.getInstance().getConfigDir());
-    }
-
-    public static synchronized void initialize(Path configDir) {
-        configPath = resolvePath(Objects.requireNonNull(configDir, "configDir"));
+    public static synchronized void initialize(Path saveRoot) {
+        configPath = resolvePath(Objects.requireNonNull(saveRoot, "saveRoot"));
         tempFileWriterOpener = NetherPortalCreationControllerConfigManager::openTempFileWriter;
         writeProtected = false;
         state = load(configPath);
@@ -154,8 +149,8 @@ public final class NetherPortalCreationControllerConfigManager {
         return true;
     }
 
-    public static Path resolvePath(Path configDir) {
-        return configDir.resolve(MOD_DIRECTORY).resolve(FILE_NAME);
+    public static Path resolvePath(Path saveRoot) {
+        return saveRoot.resolve(MOD_DIRECTORY).resolve(FILE_NAME);
     }
 
     public static String tryNormalizeEntityId(String entityId) {
@@ -198,7 +193,7 @@ public final class NetherPortalCreationControllerConfigManager {
     private static void ensureWritable() throws IOException {
         ensureInitialized();
         if (writeProtected) {
-            LOGGER.warn("Nether portal creation controller config is write protected after a read failure. Fix the file and restart the server before editing it.");
+            LOGGER.warn("Nether portal creation controller config is write protected after a read failure. Fix the file and restart the server or re-enter the world before editing it.");
             throw new WriteProtectedException("Nether portal creation controller config is write protected after a read failure");
         }
     }
@@ -245,7 +240,7 @@ public final class NetherPortalCreationControllerConfigManager {
         } catch (Exception exception) {
             writeProtected = true;
             LOGGER.error(
-                    "Failed to read nether portal creation controller config from {}. Using vanilla defaults with writes disabled until the file is fixed and the server restarted.",
+                    "Failed to read nether portal creation controller config from {}. Using vanilla defaults with writes disabled until the file is fixed and the server is restarted or the world is re-entered.",
                     path,
                     exception
             );
