@@ -26,6 +26,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
+import java.util.Set;
 
 //#if MC<260400
 import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
@@ -39,6 +40,8 @@ import static net.minecraft.commands.Commands.literal;
  * /netherPortalCreationController：控制实体穿过下界传送门时在目标维度创建新门的模式与黑白名单。
  */
 public final class NetherPortalCreationControllerCommand {
+    private static final String LIST_EMPTY_KEY =
+            "command.carpet-ice-addition.nether_portal_creation_controller.list.empty";
     private static final DynamicCommandExceptionType INVALID_IDENTIFIER = new DynamicCommandExceptionType(
             value -> tr("command.carpet-ice-addition.nether_portal_creation_controller.error.invalid_identifier", value)
     );
@@ -69,6 +72,9 @@ public final class NetherPortalCreationControllerCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildListNode(String literalName, ListType listType) {
         return literal(literalName)
+                .executes(context -> showList(context, listType))
+                .then(literal("list")
+                        .executes(context -> showList(context, listType)))
                 .then(literal("add")
                         .then(argument("entity", greedyString())
 //#if MC<260400
@@ -171,6 +177,22 @@ public final class NetherPortalCreationControllerCommand {
         }
     }
 
+    private static int showList(CommandContext<CommandSourceStack> context, ListType listType) {
+        Set<String> entries = NetherPortalCreationControllerConfigManager.listValues(listType);
+        context.getSource().sendSuccess(
+                () -> Component.literal(formatListMessage(listType, entries, TranslationFormatUtil::translate)),
+                false
+        );
+        return entries.size();
+    }
+
+    static String formatListMessage(ListType listType, Set<String> entries, Translator translator) {
+        String formattedEntries = entries.isEmpty()
+                ? translator.translate(LIST_EMPTY_KEY)
+                : String.join(", ", entries);
+        return translator.translate(keyPrefix(listType) + ".list", entries.size(), formattedEntries);
+    }
+
     private static int clearList(CommandContext<CommandSourceStack> context, ListType listType) throws CommandSyntaxException {
         try {
             boolean changed = NetherPortalCreationControllerConfigManager.clearList(listType);
@@ -221,5 +243,10 @@ public final class NetherPortalCreationControllerCommand {
 
     private static MutableComponent tr(String key, Object... args) {
         return Component.literal(TranslationFormatUtil.translate(key, args));
+    }
+
+    @FunctionalInterface
+    interface Translator {
+        String translate(String key, Object... args);
     }
 }
