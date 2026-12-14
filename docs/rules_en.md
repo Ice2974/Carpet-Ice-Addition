@@ -115,7 +115,7 @@ Active geysers convert one adjacent sulfur block into cinnabar every second.
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### commandKillItem
 
@@ -215,7 +215,7 @@ Allows falling blocks to trigger the vanilla duplication behavior when teleporti
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### disableIllegalTextCharacterCheck
 
@@ -280,7 +280,7 @@ When a dispenser fires a water bottle at an unwaxed copper block that can oxidiz
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`, `DISPENSER`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`, `DISPENSER`
 
 ### easyWaterloggedBlockPlacement
 
@@ -289,7 +289,7 @@ Allows players holding a water bucket in the offhand to directly place waterlogg
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### enchantedGoldenAppleEffectRollback
 
@@ -343,7 +343,7 @@ Iron golems drop 3 to 5 additional raw iron on death.
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### ironGolemSpawningOptimization
 
@@ -439,7 +439,7 @@ Prevents a name tag from being consumed when its name is identical to the entity
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `BUGFIX`
+- Categories: `ICE`, `BUGFIX`, `SURVIVAL`
 
 ### phantomSpawnWarning
 
@@ -484,7 +484,7 @@ Non-player mobs directly killed by a warden's sonic boom drop one additional ech
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### spawnersIgnoreInvisiblePlayers
 
@@ -524,7 +524,7 @@ Lava flowing downward into a downward bubble column generates tuff.
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### villagerTradingOptimization
 

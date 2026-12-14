@@ -65,6 +65,7 @@ class TuffFromBubbleColumnsTest {
         List<String> categories = Arrays.asList(rule.categories());
         assertTrue(categories.contains(CarpetIceAdditionSettings.ICE), "必须包含 ICE 分类");
         assertTrue(categories.contains(RuleCategory.FEATURE), "必须包含 FEATURE 分类");
+        assertTrue(categories.contains(RuleCategory.SURVIVAL), "必须包含 SURVIVAL 分类");
     }
 
     @Test

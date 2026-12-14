@@ -115,7 +115,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### 掉落物清理指令 (commandKillItem)
 
@@ -215,7 +215,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### 禁用非法字符检查 (disableIllegalTextCharacterCheck)
 
@@ -280,7 +280,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`, `DISPENSER`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`, `DISPENSER`
 
 ### 轻松含水放置 (easyWaterloggedBlockPlacement)
 
@@ -289,7 +289,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### 附魔金苹果效果回调 (enchantedGoldenAppleEffectRollback)
 
@@ -343,7 +343,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### 铁傀儡生成优化 (ironGolemSpawningOptimization)
 
@@ -439,7 +439,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `BUGFIX`
+- 分类: `ICE`, `BUGFIX`, `SURVIVAL`
 
 ### 幻翼生成预警 (phantomSpawnWarning)
 
@@ -484,7 +484,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### 刷怪笼忽略隐身玩家 (spawnersIgnoreInvisiblePlayers)
 
@@ -524,7 +524,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### 村民交易优化 (villagerTradingOptimization)
 

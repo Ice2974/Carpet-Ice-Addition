@@ -39,7 +39,7 @@ public final class CarpetIceAdditionSettings {
     @Rule(categories = {ICE, FEATURE})
     public static boolean disableNetherPortalDimensionCheck = false;
 
-    @Rule(categories = {ICE, FEATURE})
+    @Rule(categories = {ICE, FEATURE, SURVIVAL})
     public static boolean disableFallingBlockDuplicationDimensionCheck = false;
 
     @Rule(categories = {ICE, FEATURE})
@@ -75,10 +75,10 @@ public final class CarpetIceAdditionSettings {
     @Rule(categories = {ICE, FEATURE})
     public static boolean itemFrameFixed = false;
 
-    @Rule(categories = {ICE, FEATURE})
+    @Rule(categories = {ICE, FEATURE, SURVIVAL})
     public static boolean easyWaterloggedBlockPlacement = false;
 
-    @Rule(categories = {ICE, FEATURE, DISPENSER})
+    @Rule(categories = {ICE, FEATURE, SURVIVAL, DISPENSER})
     public static boolean easyCopperOxidation = false;
 
     @Rule(categories = {ICE, FEATURE, SURVIVAL})
@@ -156,7 +156,7 @@ public final class CarpetIceAdditionSettings {
     @Rule(categories = {ICE, FEATURE, OPTIMIZATION})
     public static boolean ironGolemSpawningOptimization = false;
 
-    @Rule(categories = {ICE, BUGFIX})
+    @Rule(categories = {ICE, BUGFIX, SURVIVAL})
     public static boolean nameTagDuplicateNamingFix = false;
 
     @Rule(categories = {ICE, FEATURE, SURVIVAL})
@@ -168,7 +168,7 @@ public final class CarpetIceAdditionSettings {
     @Rule(categories = {ICE, FEATURE})
     public static boolean betterTridentDespawnCondition = false;
 
-    @Rule(categories = {ICE, FEATURE})
+    @Rule(categories = {ICE, FEATURE, SURVIVAL})
     public static boolean ironGolemDropsRawIron = false;
 
     @Rule(categories = {ICE, FEATURE, SURVIVAL})
@@ -188,10 +188,10 @@ public final class CarpetIceAdditionSettings {
         return "true".equals(toughAnvil) || "fallOnly".equals(toughAnvil);
     }
 
-    @Rule(categories = {ICE, FEATURE})
+    @Rule(categories = {ICE, FEATURE, SURVIVAL})
     public static boolean tuffFromBubbleColumns = false;
 
-    @Rule(categories = {ICE, FEATURE})
+    @Rule(categories = {ICE, FEATURE, SURVIVAL})
     public static boolean sonicBoomDropsEchoShards = false;
 
     @Rule(categories = {ICE})
