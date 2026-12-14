@@ -41,7 +41,6 @@
 - **Carpet-TCTC-Addition**（LGPL-3.0）：`botTabListNamePrefix`、`botTabListNameSuffix`、`disableIllegalTextCharacterCheck`
 - **DoormatCarpetExtension**（LGPL-3.0）：`disablePlayerAttackingTamedMobs`
 - **carpet-redcraft-addons**（AGPL-3.0）：`itemFrameInvisible`、`itemFrameFixed`
-- **Carpet Sky Additions**（MIT）：`renewableRawIron`
 
 构建架构参考与构建期工具致谢：Fallen-Breath/fabric-mod-template、Carpet TIS Addition、Carpet AMS Addition、liuyuexiaoyu1/preprocessor（派生自 Fallen-Breath/preprocessor）。
 

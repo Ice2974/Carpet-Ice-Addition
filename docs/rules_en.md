@@ -336,6 +336,15 @@ When players break magma blocks with tools without Silk Touch, the magma block d
 - Possible values: `false`, `true`
 - Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
+### ironGolemDropsRawIron
+
+Iron golems drop 3 to 5 additional raw iron on death.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`
+
 ### ironGolemSpawningOptimization
 
 Naming a villager iron_golem trims its AI to the minimum behavior set required by a scare-based iron farm.
@@ -458,17 +467,6 @@ Fixes the issue where a music disc can keep playing after being quickly inserted
 - Default: `false`
 - Possible values: `false`, `true`
 - Categories: `ICE`, `BUGFIX`
-
-### renewableRawIron
-
-Master mason villagers offer 1 block of raw iron for 4 to 8 emeralds as an extra trade.
-
-> The rule only affects trade list **generation** and does not modify an already generated trade list.
-
-- Type: `boolean`
-- Default: `false`
-- Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
 
 ### silkTouchFrostedIce
 
