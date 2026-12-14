@@ -531,8 +531,7 @@ Lava flowing downward into a downward bubble column generates tuff.
 Naming a villager trade trims its AI to the minimum behavior set required by a fixed trading hall.
 
 > CORE keeps only drowning avoidance, workstation validity checks, and nearby workstation claiming without pathfinding (a workstation is claimed only when it lies within the restock check distance of about 1.73 blocks; once claimed, villagers can still bind the workstation, gain a profession, and reset to unemployed as usual)\
-> WORK keeps only the restocking behavior, with hard restock semantics such as daily restock counts, intervals, and cross-day resets matching vanilla. Villagers never pathfind or move toward workstations, and the task lists of all other activities (meeting, resting, idling, panicking, raiding, playing, etc.) are cleared.\
-> Workstation bindings are checked periodically beyond vanilla's nearby validation range. Invalid or cross-dimension bindings are released before attempting to claim a nearby workstation; valid distant bindings are retained.
+> WORK keeps only the restocking behavior, with hard restock semantics such as daily restock counts, intervals, and cross-day resets matching vanilla. Villagers never pathfind or move toward workstations, and the task lists of all other activities (meeting, resting, idling, panicking, raiding, playing, etc.) are cleared.
 
 - Type: `boolean`
 - Default: `false`
