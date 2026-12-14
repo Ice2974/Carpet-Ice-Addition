@@ -45,7 +45,6 @@ Feature designs of some rules were inspired by the following third-party Carpet 
 - **Carpet-TCTC-Addition** (LGPL-3.0): `botTabListNamePrefix`, `botTabListNameSuffix`, `disableIllegalTextCharacterCheck`
 - **DoormatCarpetExtension** (LGPL-3.0): `disablePlayerAttackingTamedMobs`
 - **carpet-redcraft-addons** (AGPL-3.0): `itemFrameInvisible`, `itemFrameFixed`
-- **Carpet Sky Additions** (MIT): `renewableRawIron`
 
 Build architecture references and build-time tooling acknowledgements: Fallen-Breath/fabric-mod-template, Carpet TIS Addition, Carpet AMS Addition, and liuyuexiaoyu1/preprocessor (a fork of Fallen-Breath/preprocessor).
 

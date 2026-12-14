@@ -336,6 +336,15 @@
 - 可选值: `false`, `true`
 - 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
+### 铁傀儡掉落粗铁 (ironGolemDropsRawIron)
+
+铁傀儡死亡时额外掉落 3-5 个粗铁。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`
+
 ### 铁傀儡生成优化 (ironGolemSpawningOptimization)
 
 将村民命名为 iron_golem 时，将其 AI 精简为面向恐吓式刷铁机的最小行为集。
@@ -458,17 +467,6 @@
 - 默认值: `false`
 - 可选值: `false`, `true`
 - 分类: `ICE`, `BUGFIX`
-
-### 可再生粗铁 (renewableRawIron)
-
-大师级石匠村民可用 4 至 8 颗绿宝石购买 1 个粗铁块，作为额外交易加入。
-
-> 规则只影响交易列表的**生成**，不修改已经生成的交易列表。
-
-- 类型: `boolean`
-- 默认值: `false`
-- 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
 
 ### 可采集霜冰 (silkTouchFrostedIce)
 
