@@ -169,7 +169,7 @@ public final class CarpetIceAdditionSettings {
     public static boolean betterTridentDespawnCondition = false;
 
     @Rule(categories = {ICE, FEATURE})
-    public static boolean renewableRawIron = false;
+    public static boolean ironGolemDropsRawIron = false;
 
     @Rule(categories = {ICE, FEATURE, SURVIVAL})
     public static boolean voidDamageTriggersTotem = false;
