@@ -16,6 +16,9 @@ import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionHighVersionSettin
 //#elseif MC<12103
 //$$import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionLowVersionSettings;
 //#endif
+//#if MC>=260200
+//$$import com.ice2974.carpeticeaddition.settings.CarpetIceAddition2602Settings;
+//#endif
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
 import com.ice2974.carpeticeaddition.translation.CarpetIceAdditionTranslations;
@@ -69,6 +72,9 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionHighVersionSettings.class);
 //#elseif MC<12103
 //$$        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionLowVersionSettings.class);
+//#endif
+//#if MC>=260200
+//$$        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAddition2602Settings.class);
 //#endif
         RecipeDatapackRegistry.parseSettings();
         CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionFluidSettings.class);

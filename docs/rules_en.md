@@ -108,6 +108,15 @@ Fixes a Carpet crash that can happen when leaving a singleplayer world after pre
 - Possible values: `false`, `true`
 - Categories: `ICE`, `BUGFIX`, `CLIENT`
 
+### cinnabarFromGeysers `MC>=26.2`
+
+Active geysers convert one adjacent sulfur block into cinnabar every second.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`
+
 ### commandKillItem
 
 Controls the permission of the /killitem command.
@@ -470,6 +479,15 @@ Drops 1 regular ice when broken using any tool with the Silk Touch enchantment.
 - Possible values: `false`, `true`
 - Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
+### sonicBoomDropsEchoShards
+
+Non-player mobs directly killed by a warden's sonic boom drop one additional echo shard if vanilla loot-dropping conditions are met.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`
+
 ### spawnersIgnoreInvisiblePlayers
 
 Normal spawners, trial spawners, and ominous trial spawners ignore invisible players when checking nearby players.
@@ -499,6 +517,15 @@ Prevents anvils from being damaged by use or falling, with options to protect on
 - Type: `String`
 - Default: `false`
 - Possible values: `false`, `true`, `useOnly`, `fallOnly`
+- Categories: `ICE`, `FEATURE`
+
+### tuffFromBubbleColumns
+
+Lava flowing downward into a downward bubble column generates tuff.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
 - Categories: `ICE`, `FEATURE`
 
 ### villagerTradingOptimization
