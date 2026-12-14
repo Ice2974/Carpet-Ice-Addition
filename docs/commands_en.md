@@ -102,9 +102,11 @@
 | `/netherPortalCreationController mode vanilla` | Sets the mode to `vanilla` (vanilla behavior) |
 | `/netherPortalCreationController mode whitelist` | Sets the mode to `whitelist` |
 | `/netherPortalCreationController mode blacklist` | Sets the mode to `blacklist` |
+| `/netherPortalCreationController whitelist [list]` | Shows the current whitelist entry count and entries (omitting `list` is equivalent to `/netherPortalCreationController whitelist list`) |
 | `/netherPortalCreationController whitelist add <entity>` | Adds the specified entity type to the whitelist |
 | `/netherPortalCreationController whitelist remove <entity>` | Removes the specified entity type from the whitelist |
 | `/netherPortalCreationController whitelist clear` | Clears the whitelist |
+| `/netherPortalCreationController blacklist [list]` | Shows the current blacklist entry count and entries (omitting `list` is equivalent to `/netherPortalCreationController blacklist list`) |
 | `/netherPortalCreationController blacklist add <entity>` | Adds the specified entity type to the blacklist |
 | `/netherPortalCreationController blacklist remove <entity>` | Removes the specified entity type from the blacklist |
 | `/netherPortalCreationController blacklist clear` | Clears the blacklist |
@@ -118,6 +120,7 @@
 ### Behavior Notes
 
 - Only controls creating a new portal in the target dimension when an entity passes through a nether portal. Teleportation to an existing exit portal and igniting obsidian frames in the same dimension are unaffected.
+- `/netherPortalCreationController whitelist [list]` and `/netherPortalCreationController blacklist [list]` only output the entry count and entries of the queried list (joined with `, ` in stored order, or `none` when empty), without mixing in the current `mode` or write-protection status; omitting `list` is fully equivalent to including `list`.
 - Defaults to `vanilla` mode with empty whitelist and blacklist: `vanilla` keeps vanilla behavior; `whitelist` allows only listed entity types to create portals (an empty whitelist blocks all entities); `blacklist` blocks listed entity types from creating portals (an empty blacklist allows all entities).
 - Persists per world at `carpet-ice-addition/nether_portal_creation_controller.json` under the world directory (stored independently for each world), created upon the first command modification.
 - If reading fails when loading a world due to malformed JSON or an invalid `mode` value, an error is logged, the controller falls back to `vanilla` with empty lists, and write protection is enabled to reject subsequent command writes until the file is fixed and the server is restarted or the world is re-entered.

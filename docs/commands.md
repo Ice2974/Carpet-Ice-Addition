@@ -102,9 +102,11 @@
 | `/netherPortalCreationController mode vanilla` | 将控制模式设为 `vanilla`（恢复原版行为） |
 | `/netherPortalCreationController mode whitelist` | 将控制模式设为 `whitelist`（白名单模式） |
 | `/netherPortalCreationController mode blacklist` | 将控制模式设为 `blacklist`（黑名单模式） |
+| `/netherPortalCreationController whitelist [list]` | 查看当前白名单条目数量与列表（省略 `list` 时与 `/netherPortalCreationController whitelist list` 等效） |
 | `/netherPortalCreationController whitelist add <entity>` | 将指定实体类型加入白名单 |
 | `/netherPortalCreationController whitelist remove <entity>` | 将指定实体类型移出白名单 |
 | `/netherPortalCreationController whitelist clear` | 清空白名单 |
+| `/netherPortalCreationController blacklist [list]` | 查看当前黑名单条目数量与列表（省略 `list` 时与 `/netherPortalCreationController blacklist list` 等效） |
 | `/netherPortalCreationController blacklist add <entity>` | 将指定实体类型加入黑名单 |
 | `/netherPortalCreationController blacklist remove <entity>` | 将指定实体类型移出黑名单 |
 | `/netherPortalCreationController blacklist clear` | 清空黑名单 |
@@ -118,6 +120,7 @@
 ### 行为说明
 
 - 仅控制实体穿过下界传送门时在目标维度生成新传送门的行为；目标维度已存在可用传送门时仍正常传送，在当前维度直接点火激活黑曜石框架不受影响。
+- `/netherPortalCreationController whitelist [list]` 与 `/netherPortalCreationController blacklist [list]` 仅输出对应名单的条目数量与内容（按配置记录顺序以 `, ` 拼接，空名单显示为 `无`），不附带当前 `mode` 或写保护状态提示；省略 `list` 与带 `list` 写法完全等效。
 - 默认模式为 `vanilla`，白名单与黑名单默认均为空：`vanilla` 保持原版行为；`whitelist` 仅允许白名单内实体建门（白名单为空时禁止所有实体建门）；`blacklist` 仅禁止黑名单内实体建门（黑名单为空时允许所有实体建门）。
 - 配置按存档独立保存在世界目录下的 `carpet-ice-addition/nether_portal_creation_controller.json` 中（不同存档相互独立），在首次通过命令修改配置时创建。
 - 加载存档时若遇到 JSON 损坏或非法 `mode` 值，会记录错误日志并进入写保护模式，暂按 `vanilla` 模式与空名单运行并拒绝后续命令写入，直到人工修复配置文件并重启服务器或重新进入该存档。
