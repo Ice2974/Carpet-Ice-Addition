@@ -1,12 +1,13 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import carpet.api.settings.Rule;
 import carpet.api.settings.RuleCategory;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAddition2602Settings;
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.ice2974.carpeticeaddition.translation.CarpetIceAdditionTranslations;
-import java.lang.reflect.Field;
-import java.util.Arrays;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -15,8 +16,6 @@ import java.util.Random;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,30 +33,72 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CinnabarFromGeysersTest {
 
-    private boolean originalRuleValue;
-
-    @BeforeEach
-    void setUp() {
-        originalRuleValue = CarpetIceAddition2602Settings.cinnabarFromGeysers;
-    }
-
-    @AfterEach
-    void tearDown() {
-        CarpetIceAddition2602Settings.cinnabarFromGeysers = originalRuleValue;
-    }
-
     @Test
-    void ruleMetadataAndDefaultStateMatchRequirements() throws NoSuchFieldException {
-        Field field = CarpetIceAddition2602Settings.class.getField("cinnabarFromGeysers");
-        Rule rule = field.getAnnotation(Rule.class);
+    void ruleMetadataAndDefaultStateMatchRequirements() throws IOException {
+        // 核对规则分类常量在 core 平台可用；cinnabarFromGeysers 在 1.21.11 下由 //#if MC>=260200 裁剪
+        assertEquals("CarpetIceAddition", CarpetIceAdditionSettings.ICE);
+        assertEquals("feature", RuleCategory.FEATURE);
+        assertEquals("survival", RuleCategory.SURVIVAL);
 
-        assertNotNull(rule, "cinnabarFromGeysers 字段必须带有 @Rule 注解");
-        assertFalse(CarpetIceAddition2602Settings.cinnabarFromGeysers, "规则默认必须关闭");
+        Path root = Path.of("").toAbsolutePath();
+        while (root != null && !Files.isRegularFile(root.resolve("settings.json"))) {
+            root = root.getParent();
+        }
+        assertNotNull(root, "未找到仓库根目录");
 
-        List<String> categories = Arrays.asList(rule.categories());
-        assertTrue(categories.contains(CarpetIceAdditionSettings.ICE), "必须包含 ICE 分类");
-        assertTrue(categories.contains(RuleCategory.FEATURE), "必须包含 FEATURE 分类");
-        assertTrue(categories.contains(RuleCategory.SURVIVAL), "必须包含 SURVIVAL 分类");
+        Path settingsFile = root.resolve(
+                "src/main/java/com/ice2974/carpeticeaddition/settings/CarpetIceAdditionSettings.java");
+        String source = Files.readString(settingsFile, StandardCharsets.UTF_8)
+                .replace("\r\n", "\n")
+                .replace("\r", "\n");
+        String[] lines = source.split("\n", -1);
+
+        List<String> blockLines = null;
+        int depth = 0;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (blockLines == null) {
+                if ("//#if MC>=260200".equals(trimmed)) {
+                    blockLines = new ArrayList<>();
+                    depth = 1;
+                }
+                continue;
+            }
+            if (trimmed.startsWith("//#if")) {
+                depth++;
+                blockLines.add(line);
+            } else if ("//#endif".equals(trimmed)) {
+                depth--;
+                if (depth == 0) {
+                    break;
+                }
+                blockLines.add(line);
+            } else {
+                blockLines.add(line);
+            }
+        }
+
+        assertNotNull(blockLines, "CarpetIceAdditionSettings 中必须存在 //#if MC>=260200 分支");
+        assertEquals(0, depth, "//#if MC>=260200 必须由对应的 //#endif 闭合");
+
+        boolean foundRuleAndField = false;
+        for (int i = 0; i + 1 < blockLines.size(); i++) {
+            String current = blockLines.get(i).trim();
+            String next = blockLines.get(i + 1).trim();
+            if (current.startsWith("//$$") && next.startsWith("//$$")) {
+                String currentCode = current.substring(4).trim();
+                String nextCode = next.substring(4).trim();
+                if ("@Rule(categories = {ICE, FEATURE, SURVIVAL})".equals(currentCode)
+                        && "public static boolean cinnabarFromGeysers = false;".equals(nextCode)) {
+                    foundRuleAndField = true;
+                    break;
+                }
+            }
+        }
+        assertTrue(
+                foundRuleAndField,
+                "//#if MC>=260200 块内必须以 //$$ 前缀声明 @Rule(categories = {ICE, FEATURE, SURVIVAL}) 与 public static boolean cinnabarFromGeysers = false;"
+        );
     }
 
     @Test
@@ -101,13 +142,9 @@ class CinnabarFromGeysersTest {
         // 下一个 20 gt 对齐刻允许继续触发
         assertTrue(CinnabarFromGeysersLogic.shouldAttemptMineralization(true, true, true, 60L, 40L));
 
-        // 动态开关立即反映在规则字段上
-        CarpetIceAddition2602Settings.cinnabarFromGeysers = true;
-        assertTrue(CinnabarFromGeysersLogic.shouldAttemptMineralization(
-                CarpetIceAddition2602Settings.cinnabarFromGeysers, true, true, 80L, 60L));
-        CarpetIceAddition2602Settings.cinnabarFromGeysers = false;
-        assertFalse(CinnabarFromGeysersLogic.shouldAttemptMineralization(
-                CarpetIceAddition2602Settings.cinnabarFromGeysers, true, true, 100L, 80L));
+        // 显式传参验证规则开关语义，避免在 core 平台直接引用 26.2+ 专属字段
+        assertTrue(CinnabarFromGeysersLogic.shouldAttemptMineralization(true, true, true, 80L, 60L));
+        assertFalse(CinnabarFromGeysersLogic.shouldAttemptMineralization(false, true, true, 100L, 80L));
     }
 
     @Test

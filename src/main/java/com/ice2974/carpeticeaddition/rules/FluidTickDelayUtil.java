@@ -8,7 +8,7 @@ import java.util.Objects;
  *
  * <p>此类无需 Minecraft 类型即可在核心平台运行单元测试（{@code :1.21.11:test}）。
  * 规则字段及依赖 Minecraft 类型的 {@code Validator} 在
- * {@code CarpetIceAdditionFluidSettings} 中接入。
+ * {@code CarpetIceAdditionSettings} 中接入，运行期缓存由 {@code FluidTickDelayCache} 维护。
  */
 public final class FluidTickDelayUtil {
     /** 表示流体已冻结的特殊值。 */

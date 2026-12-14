@@ -1,8 +1,8 @@
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.rules.FlowingFluidFreeze;
+import com.ice2974.carpeticeaddition.rules.FluidTickDelayCache;
 import com.ice2974.carpeticeaddition.rules.FluidTickDelayUtil;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
 //#if MC>=12111
 import net.minecraft.world.attribute.EnvironmentAttributes;
 //#endif
@@ -39,10 +39,10 @@ public abstract class LavaFluidTickDelayMixin {
         if (!FlowingFluidFreeze.isVanillaLava(self)) {
             return;
         }
-        if (CarpetIceAdditionFluidSettings.lavaFrozen) {
+        if (FluidTickDelayCache.lavaFrozen) {
             return;
         }
-        if (CarpetIceAdditionFluidSettings.lavaVanilla) {
+        if (FluidTickDelayCache.lavaVanilla) {
             return;
         }
 //#if MC>=12111
@@ -51,6 +51,6 @@ public abstract class LavaFluidTickDelayMixin {
 //#else
 //$$        boolean ultrawarm = world.dimensionType().ultraWarm();
 //#endif
-        cir.setReturnValue(FluidTickDelayUtil.getLavaDelay(CarpetIceAdditionFluidSettings.lavaDelay, ultrawarm));
+        cir.setReturnValue(FluidTickDelayUtil.getLavaDelay(FluidTickDelayCache.lavaDelay, ultrawarm));
     }
 }

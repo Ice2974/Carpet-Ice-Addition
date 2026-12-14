@@ -2,7 +2,7 @@ package com.ice2974.carpeticeaddition.rules;
 
 import carpet.api.settings.CarpetRule;
 import carpet.api.settings.Validator;
-import com.ice2974.carpeticeaddition.settings.CraftableIceSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.ice2974.carpeticeaddition.translation.TranslationFormatUtil;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.Registries;
@@ -42,14 +42,14 @@ public final class CraftableIceRecipePack {
     }
 
     private static boolean effective() {
-        return CraftableIceSettings.craftableIce && !LOCK.isLocked();
+        return CarpetIceAdditionSettings.craftableIce && !LOCK.isLocked();
     }
 
     private static void recomputeConflict(MinecraftServer server) {
         boolean conflict = CraftingRecipeConflictScanner.detectConflict(server, CONFLICT);
         RecipeConflictLock.Transition transition = LOCK.apply(
                 conflict ? RecipeConflictLock.Detection.CONFLICT : RecipeConflictLock.Detection.NO_CONFLICT,
-                () -> CraftableIceSettings.craftableIce, value -> CraftableIceSettings.craftableIce = value);
+                () -> CarpetIceAdditionSettings.craftableIce, value -> CarpetIceAdditionSettings.craftableIce = value);
         switch (transition) {
             case LOCKED -> broadcast(server, CONFLICT_KEY + "locked");
             case UNLOCKED -> broadcast(server, CONFLICT_KEY + "resolved");

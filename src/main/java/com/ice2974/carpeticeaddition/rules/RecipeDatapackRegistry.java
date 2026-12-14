@@ -1,12 +1,5 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import carpet.CarpetServer;
-import com.ice2974.carpeticeaddition.settings.CalciteFromDripstoneBlockSettings;
-import com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings;
-//#if MC>=260400
-//$$ import com.ice2974.carpeticeaddition.settings.CraftableIceSettings;
-//$$ import com.ice2974.carpeticeaddition.settings.StonecuttableSnowBricksSettings;
-//#endif
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,16 +34,6 @@ public final class RecipeDatapackRegistry {
         RecipePackCoordinator.initialize();
     }
 
-    /** 解析全部规则定义类（在 {@code onGameStarted} 中调用）。 */
-    public static void parseSettings() {
-        CarpetServer.settingsManager.parseSettingsClass(CraftableCoralBlocksSettings.class);
-        CarpetServer.settingsManager.parseSettingsClass(CalciteFromDripstoneBlockSettings.class);
-        //#if MC>=260400
-        //$$ CarpetServer.settingsManager.parseSettingsClass(CraftableIceSettings.class);
-        //$$ CarpetServer.settingsManager.parseSettingsClass(StonecuttableSnowBricksSettings.class);
-        //#endif
-    }
-
     /**
      * 规则值变化入口（在 rule observer 中调用）。
      *
@@ -81,7 +64,7 @@ public final class RecipeDatapackRegistry {
                 "craftableCoralBlocks",
                 "carpet.rule.craftableCoralBlocks.conflict.locked",
                 CraftableCoralBlocksState::isConflictLocked,
-                CraftableCoralBlocksSettings::effective,
+                CraftableCoralBlocksState::effective,
                 CraftableCoralBlocksConflictDetector::recomputeAndNotify,
                 CraftableCoralBlocksRecipeBookHelper::onReload,
                 CraftableCoralBlocksRecipeBookHelper::onPackDisable,
@@ -95,7 +78,7 @@ public final class RecipeDatapackRegistry {
                 "calciteFromDripstoneBlock",
                 "carpet.rule.calciteFromDripstoneBlock.conflict.locked",
                 CalciteFromDripstoneBlockState::isConflictLocked,
-                CalciteFromDripstoneBlockSettings::effective,
+                CalciteFromDripstoneBlockState::effective,
                 CalciteFromDripstoneBlockConflictDetector::recomputeAndNotify,
                 CalciteFromDripstoneBlockMenuSyncHelper::onReload,
                 CalciteFromDripstoneBlockMenuSyncHelper::onPackDisabled,

@@ -1,6 +1,5 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
@@ -31,8 +30,8 @@ public final class FlowingFluidFreeze {
         boolean isWater = isVanillaWater(fluid);
         boolean isLava = isVanillaLava(fluid);
 
-        boolean shouldFreeze = (isWater && CarpetIceAdditionFluidSettings.waterFrozen)
-                || (isLava && CarpetIceAdditionFluidSettings.lavaFrozen);
+        boolean shouldFreeze = (isWater && FluidTickDelayCache.waterFrozen)
+                || (isLava && FluidTickDelayCache.lavaFrozen);
         if (!shouldFreeze) {
             return false;
         }

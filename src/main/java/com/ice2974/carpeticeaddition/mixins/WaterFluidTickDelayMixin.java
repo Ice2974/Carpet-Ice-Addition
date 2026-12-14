@@ -1,7 +1,7 @@
 package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.rules.FlowingFluidFreeze;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
+import com.ice2974.carpeticeaddition.rules.FluidTickDelayCache;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.WaterFluid;
@@ -31,12 +31,12 @@ public abstract class WaterFluidTickDelayMixin {
         if (!FlowingFluidFreeze.isVanillaWater(self)) {
             return;
         }
-        if (CarpetIceAdditionFluidSettings.waterFrozen) {
+        if (FluidTickDelayCache.waterFrozen) {
             return;
         }
-        if (CarpetIceAdditionFluidSettings.waterVanilla) {
+        if (FluidTickDelayCache.waterVanilla) {
             return;
         }
-        cir.setReturnValue(CarpetIceAdditionFluidSettings.waterDelay);
+        cir.setReturnValue(FluidTickDelayCache.waterDelay);
     }
 }

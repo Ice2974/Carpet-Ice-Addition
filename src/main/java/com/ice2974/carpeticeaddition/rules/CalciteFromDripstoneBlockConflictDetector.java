@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CalciteFromDripstoneBlockSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.ice2974.carpeticeaddition.translation.TranslationFormatUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -211,7 +211,7 @@ public final class CalciteFromDripstoneBlockConflictDetector {
 //$$                 ? RecipeConflictLock.Detection.CONFLICT : RecipeConflictLock.Detection.NO_CONFLICT;
 //#endif
         RecipeConflictLock.Transition transition = CalciteFromDripstoneBlockState.LOCK.apply(result,
-                () -> CalciteFromDripstoneBlockSettings.calciteFromDripstoneBlock, value -> CalciteFromDripstoneBlockSettings.calciteFromDripstoneBlock = value);
+                () -> CarpetIceAdditionSettings.calciteFromDripstoneBlock, value -> CarpetIceAdditionSettings.calciteFromDripstoneBlock = value);
         if (transition == RecipeConflictLock.Transition.LOCKED) {
             broadcast(server, "carpet.rule.calciteFromDripstoneBlock.conflict.locked");
         } else if (transition == RecipeConflictLock.Transition.UNLOCKED) {

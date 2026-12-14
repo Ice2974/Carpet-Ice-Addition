@@ -1,7 +1,7 @@
 package com.ice2974.carpeticeaddition.rules;
 
 import com.ice2974.carpeticeaddition.mixins.PotentSulfurBlockEntityInvoker;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAddition2602Settings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -24,7 +24,7 @@ public final class CinnabarFromGeysers {
 
     /** 在活跃间歇泉服务端 Ticker 内尝试将有效水柱侧面的一块普通硫磺静默转化为朱砂。 */
     public static void tickActiveGeyser(Level level, BlockPos pos, BlockState state, BlockEntity blockEntity) {
-        if (!CarpetIceAddition2602Settings.cinnabarFromGeysers
+        if (!CarpetIceAdditionSettings.cinnabarFromGeysers
                 || level.isClientSide()
                 || !(level instanceof ServerLevel serverLevel)) {
             return;

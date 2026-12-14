@@ -8,19 +8,10 @@ import com.ice2974.carpeticeaddition.rules.BotTabListNameHelper;
 import com.ice2974.carpeticeaddition.rules.DelayedJukeboxStartEventManager;
 import com.ice2974.carpeticeaddition.rules.DrownedOceanRuinSpawns;
 import com.ice2974.carpeticeaddition.rules.EnhancedTridentRearmEpoch;
+import com.ice2974.carpeticeaddition.rules.FluidTickDelayCache;
 import com.ice2974.carpeticeaddition.rules.RecipeDatapackRegistry;
 import com.ice2974.carpeticeaddition.rules.VillagerTradingOptimizationRuleHelper;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionEndPlatformSettings;
-//#if MC>=12111
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionHighVersionSettings;
-//#elseif MC<12103
-//$$import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionLowVersionSettings;
-//#endif
-//#if MC>=260200
-//$$import com.ice2974.carpeticeaddition.settings.CarpetIceAddition2602Settings;
-//#endif
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
 import com.ice2974.carpeticeaddition.translation.CarpetIceAdditionTranslations;
 import com.ice2974.carpeticeaddition.villagerevents.VillagerEventsLogger;
 import com.ice2974.carpeticeaddition.villagerevents.VillagerEventsRuntime;
@@ -67,17 +58,6 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
     @Override
     public void onGameStarted() {
         CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionSettings.class);
-        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionEndPlatformSettings.class);
-//#if MC>=12111
-        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionHighVersionSettings.class);
-//#elseif MC<12103
-//$$        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionLowVersionSettings.class);
-//#endif
-//#if MC>=260200
-//$$        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAddition2602Settings.class);
-//#endif
-        RecipeDatapackRegistry.parseSettings();
-        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionFluidSettings.class);
         try {
             DrownedOceanRuinSpawns.register();
         } catch (LinkageError | RuntimeException error) {
@@ -99,7 +79,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
                 return;
             }
             if ("waterFluidTickDelay".equals(ruleName) || "lavaFluidTickDelay".equals(ruleName)) {
-                CarpetIceAdditionFluidSettings.refreshCachedValues();
+                FluidTickDelayCache.refreshCachedValues();
                 return;
             }
             if ("recordWorldEventFix".equals(ruleName)) {
@@ -138,7 +118,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
             }
         });
 
-        CarpetIceAdditionFluidSettings.refreshCachedValues();
+        FluidTickDelayCache.refreshCachedValues();
     }
 
     @Override public void registerLoggers() { VillagerEventsLogger.register(); }
@@ -206,7 +186,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
             reportFeatureCompatibilityIssue("recipeDatapacks", throwable);
         }
 
-        CarpetIceAdditionFluidSettings.refreshCachedValues();
+        FluidTickDelayCache.refreshCachedValues();
         VillagerTradingOptimizationRuleHelper.rebuildMismatchedVillagers(server);
         try {
             // 世界加载完成后恢复各维度弱加载票据；维度不存在时跳过，JSON 记录原样保留
