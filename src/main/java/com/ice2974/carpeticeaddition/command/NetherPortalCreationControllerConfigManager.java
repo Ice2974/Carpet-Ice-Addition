@@ -25,7 +25,6 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Collections;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -302,6 +301,17 @@ public final class NetherPortalCreationControllerConfigManager {
         }
     }
 
+    /**
+     * 生成与严格解析路径对称的落盘 JSON 对象，字段顺序固定为 mode、whitelist、blacklist。
+     */
+    private static JsonObject toJsonObject(State state) {
+        JsonObject object = new JsonObject();
+        object.addProperty("mode", state.mode.id());
+        object.add("whitelist", GSON.toJsonTree(state.whitelist));
+        object.add("blacklist", GSON.toJsonTree(state.blacklist));
+        return object;
+    }
+
     private static Writer openTempFileWriter(Path tempFile) throws IOException {
         return Files.newBufferedWriter(
                 tempFile,
@@ -323,7 +333,7 @@ public final class NetherPortalCreationControllerConfigManager {
             Files.createDirectories(configPath.getParent());
             try (Writer writer = tempFileWriterOpener.open(tempFile)) {
                 tempFileOpened = true;
-                GSON.toJson(new ConfigFileData(updatedState), writer);
+                GSON.toJson(toJsonObject(updatedState), writer);
             } catch (JsonIOException exception) {
                 // Gson 会将写出阶段的 IOException 包装为运行时异常 JsonIOException，此处统一转为 IOException。
                 throw new IOException("Failed to serialize nether portal creation controller config", exception);
@@ -471,21 +481,6 @@ public final class NetherPortalCreationControllerConfigManager {
 
         private Snapshot toSnapshot() {
             return new Snapshot(this.mode, this.whitelist, this.blacklist);
-        }
-    }
-
-    private static final class ConfigFileData {
-        private String mode;
-        private List<String> whitelist = List.of();
-        private List<String> blacklist = List.of();
-
-        private ConfigFileData() {
-        }
-
-        private ConfigFileData(State state) {
-            this.mode = state.mode.id();
-            this.whitelist = List.copyOf(state.whitelist);
-            this.blacklist = List.copyOf(state.blacklist);
         }
     }
 }
