@@ -2,6 +2,15 @@ package com.ice2974.carpeticeaddition.settings;
 
 import carpet.api.settings.Rule;
 import carpet.api.settings.Validators;
+import com.ice2974.carpeticeaddition.rules.CalciteFromDripstoneBlockValidator;
+import com.ice2974.carpeticeaddition.rules.CraftableCoralBlocksValidator;
+//#if MC>=260400
+//$$ import com.ice2974.carpeticeaddition.rules.CraftableIceRecipePack;
+//$$ import com.ice2974.carpeticeaddition.rules.StonecuttableSnowBricksRecipePack;
+//#endif
+import com.ice2974.carpeticeaddition.rules.CustomEndPlatformPositionValidator;
+import com.ice2974.carpeticeaddition.rules.FluidTickDelayUtil;
+import com.ice2974.carpeticeaddition.rules.FluidTickDelayValidator;
 
 import static carpet.api.settings.RuleCategory.BUGFIX;
 import static carpet.api.settings.RuleCategory.CLIENT;
@@ -21,8 +30,35 @@ public final class CarpetIceAdditionSettings {
     @Rule(categories = {ICE, FEATURE})
     public static boolean backpressureCrafter = false;
 
-    // 配方类内置数据包规则定义在独立的 settings 类（其 Validator 需引用 MC 类 CommandSourceStack）：
-    // craftableCoralBlocks -> CraftableCoralBlocksSettings，calciteFromDripstoneBlock -> CalciteFromDripstoneBlockSettings。
+    @Rule(categories = {ICE, FEATURE, SURVIVAL}, validators = CraftableCoralBlocksValidator.class)
+    public static boolean craftableCoralBlocks = false;
+
+    @Rule(categories = {ICE, FEATURE, SURVIVAL}, validators = CalciteFromDripstoneBlockValidator.class)
+    public static boolean calciteFromDripstoneBlock = false;
+
+    @Rule(
+            categories = {ICE, FEATURE},
+            options = {"vanilla", "-100,49,0"},
+            strict = false,
+            validators = CustomEndPlatformPositionValidator.class
+    )
+    public static String customEndPlatformPosition = "vanilla";
+
+    @Rule(
+            categories = {ICE, FEATURE},
+            options = {"freeze", "vanilla"},
+            strict = false,
+            validators = FluidTickDelayValidator.class
+    )
+    public static String waterFluidTickDelay = FluidTickDelayUtil.VANILLA;
+
+    @Rule(
+            categories = {ICE, FEATURE},
+            options = {"freeze", "vanilla"},
+            strict = false,
+            validators = FluidTickDelayValidator.class
+    )
+    public static String lavaFluidTickDelay = FluidTickDelayUtil.VANILLA;
 
     @Rule(categories = {ICE, BUGFIX})
     public static boolean recordWorldEventFix = false;
@@ -196,4 +232,30 @@ public final class CarpetIceAdditionSettings {
 
     @Rule(categories = {ICE})
     public static boolean carpetIceAdditionEasterEgg = true;
+
+//#if MC<12103
+//$$     @Rule(categories = {ICE, BUGFIX, CLIENT})
+//$$     public static boolean carpetSingleplayerExitCrashFix = true;
+//$$
+//$$     @Rule(categories = {ICE, BUGFIX})
+//$$     public static boolean ctrlQStonecuttingFix = false;
+//#endif
+
+//#if MC>=12111
+    @Rule(categories = {ICE, FEATURE})
+    public static boolean mobsSpawnWithoutSpears = false;
+//#endif
+
+//#if MC>=260200
+//$$     @Rule(categories = {ICE, FEATURE, SURVIVAL})
+//$$     public static boolean cinnabarFromGeysers = false;
+//#endif
+
+//#if MC>=260400
+//$$     @Rule(categories = {ICE, FEATURE, SURVIVAL}, validators = CraftableIceRecipePack.ConflictValidator.class)
+//$$     public static boolean craftableIce = false;
+//$$
+//$$     @Rule(categories = {ICE, FEATURE, SURVIVAL}, validators = StonecuttableSnowBricksRecipePack.ConflictValidator.class)
+//$$     public static boolean stonecuttableSnowBricks = false;
+//#endif
 }

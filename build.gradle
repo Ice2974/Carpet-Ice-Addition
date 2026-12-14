@@ -162,7 +162,6 @@ def recipePackSpecs = [
                 legacyPrefix: 'ice_from_icicles',
                 minMc      : 26_04_00,
                 classPaths : [
-                        'com/ice2974/carpeticeaddition/settings/CraftableIceSettings.class',
                         'com/ice2974/carpeticeaddition/rules/CraftableIceRecipePack.class',
                         'com/ice2974/carpeticeaddition/rules/CraftableIceRecipePack$ConflictValidator.class'
                 ],
@@ -181,7 +180,6 @@ def recipePackSpecs = [
                 legacyPrefix: 'snow_brick_',
                 minMc      : 26_04_00,
                 classPaths : [
-                        'com/ice2974/carpeticeaddition/settings/StonecuttableSnowBricksSettings.class',
                         'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack.class',
                         'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack$Output.class',
                         'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack$ConflictValidator.class'

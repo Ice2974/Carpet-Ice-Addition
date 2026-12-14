@@ -2,7 +2,7 @@ package com.ice2974.carpeticeaddition.mixins;
 
 import carpet.CarpetServer;
 import carpet.script.external.Vanilla;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionLowVersionSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import net.minecraft.server.MinecraftServer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -60,7 +60,7 @@ public abstract class CarpetServerOnServerClosedNullFixMixin {
     }
 
     private static MinecraftServer carpetIceAddition$replaceNullScriptServer(MinecraftServer server) {
-        if (!CarpetIceAdditionLowVersionSettings.carpetSingleplayerExitCrashFix) {
+        if (!CarpetIceAdditionSettings.carpetSingleplayerExitCrashFix) {
             return server;
         }
         if (server != null) {

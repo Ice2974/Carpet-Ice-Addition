@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 
 /** CraftableCoralBlocks 的独立运行时锁与生效状态。 */
 public final class CraftableCoralBlocksState {
@@ -12,6 +12,6 @@ public final class CraftableCoralBlocksState {
      * @return 规则的 effective 值：仅当字段为 true 且未处于冲突锁定时才为 true。
      */
     public static boolean effective() {
-        return CraftableCoralBlocksSettings.craftableCoralBlocks && !isConflictLocked();
+        return CarpetIceAdditionSettings.craftableCoralBlocks && !isConflictLocked();
     }
 }

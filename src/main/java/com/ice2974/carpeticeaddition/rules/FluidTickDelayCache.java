@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 
 /**
  * 流体刻延迟规则的运行期缓存。
@@ -30,13 +30,13 @@ public final class FluidTickDelayCache {
      */
     public static void refreshCachedValues() {
         FluidTickDelayUtil.CachedDelayState water =
-                FluidTickDelayUtil.computeWaterState(CarpetIceAdditionFluidSettings.waterFluidTickDelay);
+                FluidTickDelayUtil.computeWaterState(CarpetIceAdditionSettings.waterFluidTickDelay);
         waterFrozen = water.frozen();
         waterVanilla = water.vanilla();
         waterDelay = water.delay();
 
         FluidTickDelayUtil.CachedDelayState lava =
-                FluidTickDelayUtil.computeLavaState(CarpetIceAdditionFluidSettings.lavaFluidTickDelay);
+                FluidTickDelayUtil.computeLavaState(CarpetIceAdditionSettings.lavaFluidTickDelay);
         lavaFrozen = lava.frozen();
         lavaVanilla = lava.vanilla();
         lavaDelay = lava.delay();

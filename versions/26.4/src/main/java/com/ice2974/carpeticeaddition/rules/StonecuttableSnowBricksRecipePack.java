@@ -2,7 +2,7 @@ package com.ice2974.carpeticeaddition.rules;
 
 import carpet.api.settings.CarpetRule;
 import carpet.api.settings.Validator;
-import com.ice2974.carpeticeaddition.settings.StonecuttableSnowBricksSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.ice2974.carpeticeaddition.translation.TranslationFormatUtil;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -73,7 +73,7 @@ public final class StonecuttableSnowBricksRecipePack {
     }
 
     private static boolean effective() {
-        return StonecuttableSnowBricksSettings.stonecuttableSnowBricks && !LOCK.isLocked();
+        return CarpetIceAdditionSettings.stonecuttableSnowBricks && !LOCK.isLocked();
     }
 
     private static boolean packSelected(MinecraftServer server) {
@@ -138,8 +138,8 @@ public final class StonecuttableSnowBricksRecipePack {
         return LOCK.apply(
                 detectConflict(recipes, selected, context)
                         ? RecipeConflictLock.Detection.CONFLICT : RecipeConflictLock.Detection.NO_CONFLICT,
-                () -> StonecuttableSnowBricksSettings.stonecuttableSnowBricks,
-                value -> StonecuttableSnowBricksSettings.stonecuttableSnowBricks = value);
+                () -> CarpetIceAdditionSettings.stonecuttableSnowBricks,
+                value -> CarpetIceAdditionSettings.stonecuttableSnowBricks = value);
     }
 
     private static void broadcast(MinecraftServer server, String key) {

@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CalciteFromDripstoneBlockSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 
 /** CalciteFromDripstoneBlock 的独立运行时锁与生效状态。 */
 public final class CalciteFromDripstoneBlockState {
@@ -12,6 +12,6 @@ public final class CalciteFromDripstoneBlockState {
      * @return 规则的 effective 值：仅当字段为 true 且未处于冲突锁定时才为 true。
      */
     public static boolean effective() {
-        return CalciteFromDripstoneBlockSettings.calciteFromDripstoneBlock && !isConflictLocked();
+        return CarpetIceAdditionSettings.calciteFromDripstoneBlock && !isConflictLocked();
     }
 }

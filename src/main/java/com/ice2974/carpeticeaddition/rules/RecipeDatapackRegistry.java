@@ -1,12 +1,5 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import carpet.CarpetServer;
-import com.ice2974.carpeticeaddition.settings.CalciteFromDripstoneBlockSettings;
-import com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings;
-//#if MC>=260400
-//$$ import com.ice2974.carpeticeaddition.settings.CraftableIceSettings;
-//$$ import com.ice2974.carpeticeaddition.settings.StonecuttableSnowBricksSettings;
-//#endif
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,16 +32,6 @@ public final class RecipeDatapackRegistry {
         //$$ StonecuttableSnowBricksRecipePack.register();
         //#endif
         RecipePackCoordinator.initialize();
-    }
-
-    /** 解析全部规则定义类（在 {@code onGameStarted} 中调用）。 */
-    public static void parseSettings() {
-        CarpetServer.settingsManager.parseSettingsClass(CraftableCoralBlocksSettings.class);
-        CarpetServer.settingsManager.parseSettingsClass(CalciteFromDripstoneBlockSettings.class);
-        //#if MC>=260400
-        //$$ CarpetServer.settingsManager.parseSettingsClass(CraftableIceSettings.class);
-        //$$ CarpetServer.settingsManager.parseSettingsClass(StonecuttableSnowBricksSettings.class);
-        //#endif
     }
 
     /**
