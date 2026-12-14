@@ -1,6 +1,5 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -48,7 +47,7 @@ public final class CraftableCoralBlocksRecipeBookHelper {
         if (recipes.isEmpty()) {
             return;
         }
-        if (CraftableCoralBlocksSettings.effective()) {
+        if (CraftableCoralBlocksState.effective()) {
             player.awardRecipes(recipes);
         } else {
             removeRecipes(player, recipes);

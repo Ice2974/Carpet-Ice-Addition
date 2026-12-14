@@ -8,6 +8,7 @@ import com.ice2974.carpeticeaddition.rules.BotTabListNameHelper;
 import com.ice2974.carpeticeaddition.rules.DelayedJukeboxStartEventManager;
 import com.ice2974.carpeticeaddition.rules.DrownedOceanRuinSpawns;
 import com.ice2974.carpeticeaddition.rules.EnhancedTridentRearmEpoch;
+import com.ice2974.carpeticeaddition.rules.FluidTickDelayCache;
 import com.ice2974.carpeticeaddition.rules.RecipeDatapackRegistry;
 import com.ice2974.carpeticeaddition.rules.VillagerTradingOptimizationRuleHelper;
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionEndPlatformSettings;
@@ -99,7 +100,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
                 return;
             }
             if ("waterFluidTickDelay".equals(ruleName) || "lavaFluidTickDelay".equals(ruleName)) {
-                CarpetIceAdditionFluidSettings.refreshCachedValues();
+                FluidTickDelayCache.refreshCachedValues();
                 return;
             }
             if ("recordWorldEventFix".equals(ruleName)) {
@@ -138,7 +139,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
             }
         });
 
-        CarpetIceAdditionFluidSettings.refreshCachedValues();
+        FluidTickDelayCache.refreshCachedValues();
     }
 
     @Override public void registerLoggers() { VillagerEventsLogger.register(); }
@@ -206,7 +207,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
             reportFeatureCompatibilityIssue("recipeDatapacks", throwable);
         }
 
-        CarpetIceAdditionFluidSettings.refreshCachedValues();
+        FluidTickDelayCache.refreshCachedValues();
         VillagerTradingOptimizationRuleHelper.rebuildMismatchedVillagers(server);
         try {
             // 世界加载完成后恢复各维度弱加载票据；维度不存在时跳过，JSON 记录原样保留

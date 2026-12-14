@@ -1,6 +1,5 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CalciteFromDripstoneBlockSettings;
 //#if MC>=12103
 import net.minecraft.resources.Identifier;
 //#else
@@ -65,7 +64,7 @@ public final class CalciteFromDripstoneBlockMenuSyncHelper {
         IsolatedHookRunner.Result resolveResult = IsolatedHookRunner.runAll(List.of(() -> {
             List<RecipeHolder<?>> own = findOwnRecipes(server);
             plan.resolve(own, CalciteFromDripstoneBlockData.unlockAllowed(
-                    CalciteFromDripstoneBlockSettings.effective(), isOwnPackSelected(server), !own.isEmpty()));
+                    CalciteFromDripstoneBlockState.effective(), isOwnPackSelected(server), !own.isEmpty()));
         }));
         List<RecipeHolder<?>> recipes = plan.recipes;
         boolean award = plan.apply;
@@ -132,7 +131,7 @@ public final class CalciteFromDripstoneBlockMenuSyncHelper {
         }
         List<RecipeHolder<?>> own = findOwnRecipes(server);
         if (CalciteFromDripstoneBlockData.unlockAllowed(
-                CalciteFromDripstoneBlockSettings.effective(), isOwnPackSelected(server), !own.isEmpty())) {
+                CalciteFromDripstoneBlockState.effective(), isOwnPackSelected(server), !own.isEmpty())) {
             player.awardRecipes(own);
         }
     }
