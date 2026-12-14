@@ -90,7 +90,7 @@
 - 参考值: `#none`, `[Fake]`
 - 分类: `ICE`, `BOT`
 
-### 方解石切石配方 (calciteStonecuttingRecipe)
+### 滴水石切制方解石 (calciteFromDripstoneBlock)
 
 允许使用切石机将滴水石块加工为方解石。
 

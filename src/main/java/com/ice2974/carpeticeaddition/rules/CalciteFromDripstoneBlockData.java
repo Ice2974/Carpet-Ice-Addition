@@ -3,7 +3,7 @@ package com.ice2974.carpeticeaddition.rules;
 import java.util.List;
 
 /**
- * {@code calciteStonecuttingRecipe} 的纯字符串数据与内容判定。
+ * {@code calciteFromDripstoneBlock} 的纯字符串数据与内容判定。
  *
  * <p>不依赖任何 Minecraft 类，供各平台冲突检测器、解锁同步器与单测复用。
  *
@@ -13,7 +13,7 @@ import java.util.List;
  *
  * <p>{@link #unlockAllowed} 是另一个纯决策：是否应把本规则配方的**解锁**授予在线玩家。
  */
-public final class CalciteStonecuttingRecipeData {
+public final class CalciteFromDripstoneBlockData {
     /** 配方 namespace，固定为 mod id。 */
     public static final String NAMESPACE = "carpet-ice-addition";
 
@@ -42,7 +42,7 @@ public final class CalciteStonecuttingRecipeData {
             RecipeConflictDefinition.Type.STONECUTTING,
             RECIPE_PATHS.stream().map(path -> NAMESPACE + ":" + path).toList(), RESULT_ITEM_IDS);
 
-    private CalciteStonecuttingRecipeData() {
+    private CalciteFromDripstoneBlockData() {
     }
 
     /** 判定某个 recipe id 字符串（形如 {@code namespace:path}）是否为本规则注册的配方。 */

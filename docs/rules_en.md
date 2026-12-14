@@ -90,7 +90,7 @@ Add a suffix to bots in the Tab list, using `&` to represent section symbols.
 - Suggested values: `#none`, `[Fake]`
 - Categories: `ICE`, `BOT`
 
-### calciteStonecuttingRecipe
+### calciteFromDripstoneBlock
 
 Allows dripstone blocks to be converted into calcite using a stonecutter.
 

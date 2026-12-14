@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings;
+import com.ice2974.carpeticeaddition.settings.CalciteFromDripstoneBlockSettings;
 //#if MC>=12103
 import net.minecraft.resources.Identifier;
 //#else
@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code calciteStonecuttingRecipe} 的菜单同步器与解锁同步器。
+ * {@code calciteFromDripstoneBlock} 的菜单同步器与解锁同步器。
  *
  * <p>本类承担两件事，二者都挂在共享协调器既有的 {@link RecipePackCoordinator.ManagedPack} 钩子上，
  * 不新增第二套 reload 管线：
@@ -32,7 +32,7 @@ import java.util.Map;
  *       与配方书界面无关，因此在切石配方上同样会弹出原版「解锁新配方」提示。</li>
  * </ol>
  *
- * <p><b>授予的三个必要条件</b>（见 {@link CalciteStonecuttingRecipeData#unlockAllowed}）：规则生效、
+ * <p><b>授予的三个必要条件</b>（见 {@link CalciteFromDripstoneBlockData#unlockAllowed}）：规则生效、
  * 本模组内置包当前已选中、且配方能从**当前** {@code RecipeManager} 解析出 holder。第三条不可省：
  * {@code ServerRecipeBook.addRecipes} 先写入「已解锁」记录再解析显示条目，配方缺失时不发包却已记录，
  * 会导致既无提示、又让后续授予因「已解锁」永久静默。
@@ -45,15 +45,15 @@ import java.util.Map;
  * 本类不写任何日志，避免刷屏。
  *
  * <p>不对称说明：珊瑚侧的 {@link CraftableCoralBlocksRecipeBookHelper} 保持既有实现（不查包选中、
- * 逐玩家动作不分段隔离），本类只服务 {@code calciteStonecuttingRecipe}。
+ * 逐玩家动作不分段隔离），本类只服务 {@code calciteFromDripstoneBlock}。
  */
-public final class CalciteStonecuttingMenuSyncHelper {
+public final class CalciteFromDripstoneBlockMenuSyncHelper {
     private static final String SYNC_DESCRIPTION =
-            "calciteStonecuttingRecipe: stonecutter menu sync and recipe unlock";
+            "calciteFromDripstoneBlock: stonecutter menu sync and recipe unlock";
     private static final String CLEANUP_DESCRIPTION =
-            "calciteStonecuttingRecipe: stonecutter cleanup and recipe revoke";
+            "calciteFromDripstoneBlock: stonecutter cleanup and recipe revoke";
 
-    private CalciteStonecuttingMenuSyncHelper() {
+    private CalciteFromDripstoneBlockMenuSyncHelper() {
     }
 
     /** 静默点同步：先尝试授予解锁，再尝试刷新已打开的切石机菜单（两段各自独立执行）。 */
@@ -64,8 +64,8 @@ public final class CalciteStonecuttingMenuSyncHelper {
         BookPlan plan = new BookPlan();
         IsolatedHookRunner.Result resolveResult = IsolatedHookRunner.runAll(List.of(() -> {
             List<RecipeHolder<?>> own = findOwnRecipes(server);
-            plan.resolve(own, CalciteStonecuttingRecipeData.unlockAllowed(
-                    CalciteStonecuttingRecipeSettings.effective(), isOwnPackSelected(server), !own.isEmpty()));
+            plan.resolve(own, CalciteFromDripstoneBlockData.unlockAllowed(
+                    CalciteFromDripstoneBlockSettings.effective(), isOwnPackSelected(server), !own.isEmpty()));
         }));
         List<RecipeHolder<?>> recipes = plan.recipes;
         boolean award = plan.apply;
@@ -97,7 +97,7 @@ public final class CalciteStonecuttingMenuSyncHelper {
         IsolatedHookRunner.Result resolveResult = IsolatedHookRunner.runAll(List.of(() -> {
             List<RecipeHolder<?>> revocable = new ArrayList<>();
             for (RecipeHolder<?> holder : findOwnRecipes(server)) {
-                if (CalciteStonecuttingRecipeConflictDetector.matchesRuleContract(server, holder)) {
+                if (CalciteFromDripstoneBlockConflictDetector.matchesRuleContract(server, holder)) {
                     revocable.add(holder);
                 }
             }
@@ -131,8 +131,8 @@ public final class CalciteStonecuttingMenuSyncHelper {
             return;
         }
         List<RecipeHolder<?>> own = findOwnRecipes(server);
-        if (CalciteStonecuttingRecipeData.unlockAllowed(
-                CalciteStonecuttingRecipeSettings.effective(), isOwnPackSelected(server), !own.isEmpty())) {
+        if (CalciteFromDripstoneBlockData.unlockAllowed(
+                CalciteFromDripstoneBlockSettings.effective(), isOwnPackSelected(server), !own.isEmpty())) {
             player.awardRecipes(own);
         }
     }
@@ -154,13 +154,13 @@ public final class CalciteStonecuttingMenuSyncHelper {
             //#else
             //$$ResourceLocation id = holder.id();
             //#endif
-            if (CalciteStonecuttingRecipeData.isOwnRecipe(id.getNamespace(), id.getPath())) {
+            if (CalciteFromDripstoneBlockData.isOwnRecipe(id.getNamespace(), id.getPath())) {
                 byId.put(id.toString(), holder);
             }
         }
         List<RecipeHolder<?>> result = new ArrayList<>();
-        for (String path : CalciteStonecuttingRecipeData.RECIPE_PATHS) {
-            RecipeHolder<?> holder = byId.get(CalciteStonecuttingRecipeData.NAMESPACE + ":" + path);
+        for (String path : CalciteFromDripstoneBlockData.RECIPE_PATHS) {
+            RecipeHolder<?> holder = byId.get(CalciteFromDripstoneBlockData.NAMESPACE + ":" + path);
             if (holder != null) {
                 result.add(holder);
             }

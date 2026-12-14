@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@code calciteStonecuttingRecipe} 解锁同步的纯 Java 复刻测试。
+ * {@code calciteFromDripstoneBlock} 解锁同步的纯 Java 复刻测试。
  *
  * <p>复刻三样东西，并在 {@link FakeServer} 内逐条标注依据：
  * <ol>
@@ -31,16 +31,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       再用生产 {@link IsolatedHookRunner.Result#plus} 合并上报（前一段失败不得跳过后一段）。</li>
  * </ol>
  *
- * <p>授予判据直接调用生产纯函数 {@link CalciteStonecuttingRecipeData#unlockAllowed}，避免复刻与生产漂移；
+ * <p>授予判据直接调用生产纯函数 {@link CalciteFromDripstoneBlockData#unlockAllowed}，避免复刻与生产漂移；
  * 撤销前的「内容仍符合规则承诺」判定在生产中由
- * {@code CalciteStonecuttingRecipeConflictDetector#matchesRuleContract} 提供（依赖 Minecraft 类型），
+ * {@code CalciteFromDripstoneBlockConflictDetector#matchesRuleContract} 提供（依赖 Minecraft 类型），
  * 此处以等价布尔输入建模。
  */
-class CalciteStonecuttingUnlockSimulationTest {
+class CalciteFromDripstoneBlockUnlockSimulationTest {
     private static final String CALCITE_ID =
-            CalciteStonecuttingRecipeData.NAMESPACE + ":" + CalciteStonecuttingRecipeData.RECIPE_PATH;
+            CalciteFromDripstoneBlockData.NAMESPACE + ":" + CalciteFromDripstoneBlockData.RECIPE_PATH;
     private static final String SYNC_DESCRIPTION =
-            "calciteStonecuttingRecipe: stonecutter menu sync and recipe unlock";
+            "calciteFromDripstoneBlock: stonecutter menu sync and recipe unlock";
 
     // ---------------------------------------------------------------- 复刻模型
 
@@ -106,7 +106,7 @@ class CalciteStonecuttingUnlockSimulationTest {
         void pass() {
             boolean[] apply = new boolean[1];
             IsolatedHookRunner.Result resolve = IsolatedHookRunner.runAll(List.of(() -> apply[0] =
-                    CalciteStonecuttingRecipeData.unlockAllowed(ruleEffective, packSelected, recipeResolvable)));
+                    CalciteFromDripstoneBlockData.unlockAllowed(ruleEffective, packSelected, recipeResolvable)));
 
             List<Runnable> bookStage = new ArrayList<>();
             List<Runnable> menuStage = new ArrayList<>();
@@ -171,7 +171,7 @@ class CalciteStonecuttingUnlockSimulationTest {
                 return;
             }
             recordResult(IsolatedHookRunner.runAll(List.of(() -> {
-                if (CalciteStonecuttingRecipeData.unlockAllowed(ruleEffective, packSelected, recipeResolvable)) {
+                if (CalciteFromDripstoneBlockData.unlockAllowed(ruleEffective, packSelected, recipeResolvable)) {
                     award(player);
                 }
             })));

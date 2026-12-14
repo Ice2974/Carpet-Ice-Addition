@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@code calciteStonecuttingRecipe} 冲突检测器的边界单测：
+ * {@code calciteFromDripstoneBlock} 冲突检测器的边界单测：
  *
  * <ul>
  *   <li>外部切石配方的产物解析异常按 fail-closed 计为冲突（任一 display 异常即命中，
@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       不解除已有冲突锁定、不动 desiredValue。</li>
  * </ul>
  */
-class CalciteStonecuttingRecipeConflictDetectorTest {
+class CalciteFromDripstoneBlockConflictDetectorTest {
     private static ContextMap ctx;
     private static Set<String> targets;
 
@@ -55,25 +55,25 @@ class CalciteStonecuttingRecipeConflictDetectorTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         ctx = new ContextMap.Builder().create(new ContextKeySet.Builder().build());
-        targets = new HashSet<>(CalciteStonecuttingRecipeData.RESULT_ITEM_IDS);
+        targets = new HashSet<>(CalciteFromDripstoneBlockData.RESULT_ITEM_IDS);
     }
 
     @AfterEach
     void resetLockState() {
-        CalciteStonecuttingRecipeState.LOCK.reset();
+        CalciteFromDripstoneBlockState.LOCK.reset();
     }
 
     @Test
     void externalStonecuttingRecipeProducingCalciteIsConflict() {
         Recipe<?> recipe = new StubRecipe(RecipeType.STONECUTTING, List.of(displayOf(Items.CALCITE)));
-        assertTrue(CalciteStonecuttingRecipeConflictDetector.hasConflictingResult(
+        assertTrue(CalciteFromDripstoneBlockConflictDetector.hasConflictingResult(
                 recipe, "minecraft:conflicting", ctx, targets));
     }
 
     @Test
     void nonStonecuttingTypeIsNeverConflict() {
         Recipe<?> recipe = new StubRecipe(RecipeType.CRAFTING, List.of(displayOf(Items.CALCITE)));
-        assertFalse(CalciteStonecuttingRecipeConflictDetector.hasConflictingResult(
+        assertFalse(CalciteFromDripstoneBlockConflictDetector.hasConflictingResult(
                 recipe, "minecraft:conflicting", ctx, targets));
     }
 
@@ -81,14 +81,14 @@ class CalciteStonecuttingRecipeConflictDetectorTest {
     void stonecuttingRecipeWithoutResolvableDisplayIsNotConflict() {
         // 空 display 列表 = 解析结果为空（合法场景），与解析异常是不同分支
         Recipe<?> recipe = new StubRecipe(RecipeType.STONECUTTING, List.of());
-        assertFalse(CalciteStonecuttingRecipeConflictDetector.hasConflictingResult(
+        assertFalse(CalciteFromDripstoneBlockConflictDetector.hasConflictingResult(
                 recipe, "minecraft:conflicting", ctx, targets));
     }
 
     @Test
     void throwingDisplayAloneIsConflict() {
         Recipe<?> recipe = new StubRecipe(RecipeType.STONECUTTING, List.of(throwingDisplay()));
-        assertTrue(CalciteStonecuttingRecipeConflictDetector.hasConflictingResult(
+        assertTrue(CalciteFromDripstoneBlockConflictDetector.hasConflictingResult(
                 recipe, "minecraft:conflicting", ctx, targets));
     }
 
@@ -97,7 +97,7 @@ class CalciteStonecuttingRecipeConflictDetectorTest {
         // 多 display 部分成功：其余 display 成功解析且不含方解石，仍因任一解析异常计为冲突
         Recipe<?> recipe = new StubRecipe(
                 RecipeType.STONECUTTING, List.of(displayOf(Items.STONE), throwingDisplay()));
-        assertTrue(CalciteStonecuttingRecipeConflictDetector.hasConflictingResult(
+        assertTrue(CalciteFromDripstoneBlockConflictDetector.hasConflictingResult(
                 recipe, "minecraft:conflicting", ctx, targets));
     }
 
@@ -106,7 +106,7 @@ class CalciteStonecuttingRecipeConflictDetectorTest {
         // 其余 display 已解析出方解石（冲突本就成立），叠加解析异常仍稳定判冲突
         Recipe<?> recipe = new StubRecipe(
                 RecipeType.STONECUTTING, List.of(displayOf(Items.CALCITE), throwingDisplay()));
-        assertTrue(CalciteStonecuttingRecipeConflictDetector.hasConflictingResult(
+        assertTrue(CalciteFromDripstoneBlockConflictDetector.hasConflictingResult(
                 recipe, "minecraft:conflicting", ctx, targets));
     }
 
@@ -171,12 +171,12 @@ class CalciteStonecuttingRecipeConflictDetectorTest {
 
     @Test
     void recomputeWithUndeterminableServerKeepsLockStateAndDesiredValue() {
-        CalciteStonecuttingRecipeState.LOCK.apply(RecipeConflictLock.Detection.CONFLICT, () -> true, value -> {});
+        CalciteFromDripstoneBlockState.LOCK.apply(RecipeConflictLock.Detection.CONFLICT, () -> true, value -> {});
         // null server 与 overworld==null 共享同一早退守卫：无法判定 ≠ 无冲突，保持原状态
-        CalciteStonecuttingRecipeConflictDetector.recomputeAndNotify(null);
-        assertTrue(CalciteStonecuttingRecipeState.isConflictLocked());
+        CalciteFromDripstoneBlockConflictDetector.recomputeAndNotify(null);
+        assertTrue(CalciteFromDripstoneBlockState.isConflictLocked());
         boolean[] restored = {false};
-        CalciteStonecuttingRecipeState.LOCK.apply(RecipeConflictLock.Detection.NO_CONFLICT, () -> false, value -> restored[0] = value);
+        CalciteFromDripstoneBlockState.LOCK.apply(RecipeConflictLock.Detection.NO_CONFLICT, () -> false, value -> restored[0] = value);
         assertTrue(restored[0]);
     }
 

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link CalciteStonecuttingRecipeData} 的配方内容判定、recipe id 边界与打包数据一致性测试。
+ * {@link CalciteFromDripstoneBlockData} 的配方内容判定、recipe id 边界与打包数据一致性测试。
  *
  * <p>该纯类是冲突检测器信任的「规则承诺」来源：id 存在并不等于规则能力成立，外部数据包可以用同一
  * 路径覆盖成别的内容。这里同时验证 (1) 内容判定真值表、(2) 解锁授予门真值表、(3) id 解析边界
@@ -26,26 +26,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>打包数据读取依赖测试运行期 classpath 上的 {@code main} 资源（{@code processResources} 产物）。
  * 资源缺失时直接失败（不静默跳过），以免覆盖被伪装成通过。
  */
-class CalciteStonecuttingRecipeDataTest {
+class CalciteFromDripstoneBlockDataTest {
     private static final String OWN_RECIPE_ID =
-            CalciteStonecuttingRecipeData.NAMESPACE + ":" + CalciteStonecuttingRecipeData.RECIPE_PATH;
+            CalciteFromDripstoneBlockData.NAMESPACE + ":" + CalciteFromDripstoneBlockData.RECIPE_PATH;
     private static final String RECIPE_RESOURCE =
-            "resourcepacks/calcite_stonecutting/data/" + CalciteStonecuttingRecipeData.NAMESPACE
-                    + "/recipe/" + CalciteStonecuttingRecipeData.RECIPE_PATH + ".json";
+            "resourcepacks/calcite_stonecutting/data/" + CalciteFromDripstoneBlockData.NAMESPACE
+                    + "/recipe/" + CalciteFromDripstoneBlockData.RECIPE_PATH + ".json";
     private static final String PACK_MCMETA_RESOURCE = "resourcepacks/calcite_stonecutting/pack.mcmeta";
 
     // ---------------------------------------------------------------- 常量契约
 
     @Test
     void constantsMatchRuleContract() {
-        assertEquals("carpet-ice-addition", CalciteStonecuttingRecipeData.NAMESPACE);
-        assertEquals("calcite_from_dripstone_block_stonecutting", CalciteStonecuttingRecipeData.RECIPE_PATH);
-        assertEquals(List.of(CalciteStonecuttingRecipeData.RECIPE_PATH), CalciteStonecuttingRecipeData.RECIPE_PATHS,
+        assertEquals("carpet-ice-addition", CalciteFromDripstoneBlockData.NAMESPACE);
+        assertEquals("calcite_from_dripstone_block_stonecutting", CalciteFromDripstoneBlockData.RECIPE_PATH);
+        assertEquals(List.of(CalciteFromDripstoneBlockData.RECIPE_PATH), CalciteFromDripstoneBlockData.RECIPE_PATHS,
                 "本规则只注册 1 条配方");
-        assertEquals("minecraft:calcite", CalciteStonecuttingRecipeData.RESULT_ITEM_ID);
-        assertEquals(1, CalciteStonecuttingRecipeData.RESULT_COUNT, "规则承诺 1:1");
-        assertEquals("minecraft:dripstone_block", CalciteStonecuttingRecipeData.INGREDIENT_ITEM_ID);
-        assertEquals(List.of(CalciteStonecuttingRecipeData.RESULT_ITEM_ID), CalciteStonecuttingRecipeData.RESULT_ITEM_IDS,
+        assertEquals("minecraft:calcite", CalciteFromDripstoneBlockData.RESULT_ITEM_ID);
+        assertEquals(1, CalciteFromDripstoneBlockData.RESULT_COUNT, "规则承诺 1:1");
+        assertEquals("minecraft:dripstone_block", CalciteFromDripstoneBlockData.INGREDIENT_ITEM_ID);
+        assertEquals(List.of(CalciteFromDripstoneBlockData.RESULT_ITEM_ID), CalciteFromDripstoneBlockData.RESULT_ITEM_IDS,
                 "冲突检测的权威目标集合必须与产物 id 一致");
     }
 
@@ -53,21 +53,21 @@ class CalciteStonecuttingRecipeDataTest {
 
     @Test
     void ownRecipeAcceptableRequiresAllFourConditions() {
-        assertTrue(CalciteStonecuttingRecipeData.ownRecipeAcceptable(true, "minecraft:calcite", 1, true));
+        assertTrue(CalciteFromDripstoneBlockData.ownRecipeAcceptable(true, "minecraft:calcite", 1, true));
 
-        assertFalse(CalciteStonecuttingRecipeData.ownRecipeAcceptable(false, "minecraft:calcite", 1, true),
+        assertFalse(CalciteFromDripstoneBlockData.ownRecipeAcceptable(false, "minecraft:calcite", 1, true),
                 "类型不是切石 ⇒ 不可接受");
-        assertFalse(CalciteStonecuttingRecipeData.ownRecipeAcceptable(true, "minecraft:quartz", 1, true),
+        assertFalse(CalciteFromDripstoneBlockData.ownRecipeAcceptable(true, "minecraft:quartz", 1, true),
                 "产物被换 ⇒ 不可接受");
-        assertFalse(CalciteStonecuttingRecipeData.ownRecipeAcceptable(true, null, 1, true),
+        assertFalse(CalciteFromDripstoneBlockData.ownRecipeAcceptable(true, null, 1, true),
                 "产物无法解析 ⇒ 不可接受");
-        assertFalse(CalciteStonecuttingRecipeData.ownRecipeAcceptable(true, "minecraft:calcite", 0, true),
+        assertFalse(CalciteFromDripstoneBlockData.ownRecipeAcceptable(true, "minecraft:calcite", 0, true),
                 "数量 0 ⇒ 不可接受");
-        assertFalse(CalciteStonecuttingRecipeData.ownRecipeAcceptable(true, "minecraft:calcite", 2, true),
+        assertFalse(CalciteFromDripstoneBlockData.ownRecipeAcceptable(true, "minecraft:calcite", 2, true),
                 "数量被改 ⇒ 不可接受");
-        assertFalse(CalciteStonecuttingRecipeData.ownRecipeAcceptable(true, "minecraft:calcite", -1, true),
+        assertFalse(CalciteFromDripstoneBlockData.ownRecipeAcceptable(true, "minecraft:calcite", -1, true),
                 "负数数量 ⇒ 不可接受");
-        assertFalse(CalciteStonecuttingRecipeData.ownRecipeAcceptable(true, "minecraft:calcite", 1, false),
+        assertFalse(CalciteFromDripstoneBlockData.ownRecipeAcceptable(true, "minecraft:calcite", 1, false),
                 "原料不再接受滴水石块 ⇒ 不可接受");
     }
 
@@ -80,7 +80,7 @@ class CalciteStonecuttingRecipeDataTest {
                 for (boolean resolvable : new boolean[] {false, true}) {
                     boolean expected = effective && packSelected && resolvable;
                     assertEquals(expected,
-                            CalciteStonecuttingRecipeData.unlockAllowed(effective, packSelected, resolvable),
+                            CalciteFromDripstoneBlockData.unlockAllowed(effective, packSelected, resolvable),
                             "授予门必须等价于三条件合取：effective=" + effective
                                     + ", packSelected=" + packSelected + ", resolvable=" + resolvable);
                 }
@@ -90,14 +90,14 @@ class CalciteStonecuttingRecipeDataTest {
 
     @Test
     void unlockAllowedRejectsUnselectedPackAndUnresolvableRecipe() {
-        assertFalse(CalciteStonecuttingRecipeData.unlockAllowed(true, false, true),
+        assertFalse(CalciteFromDripstoneBlockData.unlockAllowed(true, false, true),
                 "本包未选中时不得授予：管理器里的同 id 配方可能来自外部数据包，冲突检测异常时不得替外部内容解锁");
-        assertFalse(CalciteStonecuttingRecipeData.unlockAllowed(true, true, false),
+        assertFalse(CalciteFromDripstoneBlockData.unlockAllowed(true, true, false),
                 "配方不可解析时不得授予：原版会先写入「已解锁」记录却不发包，"
                         + "既无解锁提示，又让后续授予永久静默");
-        assertFalse(CalciteStonecuttingRecipeData.unlockAllowed(false, true, true),
+        assertFalse(CalciteFromDripstoneBlockData.unlockAllowed(false, true, true),
                 "规则关闭 / 冲突锁定时不得授予");
-        assertTrue(CalciteStonecuttingRecipeData.unlockAllowed(true, true, true),
+        assertTrue(CalciteFromDripstoneBlockData.unlockAllowed(true, true, true),
                 "三条件齐备时才授予");
     }
 
@@ -105,9 +105,9 @@ class CalciteStonecuttingRecipeDataTest {
 
     @Test
     void ownRecipeIdAcceptsExactId() {
-        assertTrue(CalciteStonecuttingRecipeData.isOwnRecipeId(OWN_RECIPE_ID));
-        assertTrue(CalciteStonecuttingRecipeData.isOwnRecipe(
-                CalciteStonecuttingRecipeData.NAMESPACE, CalciteStonecuttingRecipeData.RECIPE_PATH));
+        assertTrue(CalciteFromDripstoneBlockData.isOwnRecipeId(OWN_RECIPE_ID));
+        assertTrue(CalciteFromDripstoneBlockData.isOwnRecipe(
+                CalciteFromDripstoneBlockData.NAMESPACE, CalciteFromDripstoneBlockData.RECIPE_PATH));
     }
 
     @Test
@@ -125,16 +125,16 @@ class CalciteStonecuttingRecipeDataTest {
                 "carpet-ice-addition:calcite_from_dripstone_block_stonecutting ",
                 "carpet-ice-addition:calcite_from_dripstone_block_stonecutting:extra",
                 "carpet-ice-addition:calcite_from_dripstone_block_stonecutting.json"}) {
-            assertFalse(CalciteStonecuttingRecipeData.isOwnRecipeId(id), "必须拒绝非本模组精确 id：" + id);
+            assertFalse(CalciteFromDripstoneBlockData.isOwnRecipeId(id), "必须拒绝非本模组精确 id：" + id);
         }
     }
 
     @Test
     void ownRecipeIdIsTotalForNullInputs() {
-        assertFalse(CalciteStonecuttingRecipeData.isOwnRecipeId(null));
-        assertFalse(CalciteStonecuttingRecipeData.isOwnRecipe(null, null));
-        assertFalse(CalciteStonecuttingRecipeData.isOwnRecipe(null, CalciteStonecuttingRecipeData.RECIPE_PATH));
-        assertFalse(CalciteStonecuttingRecipeData.isOwnRecipe(CalciteStonecuttingRecipeData.NAMESPACE, null),
+        assertFalse(CalciteFromDripstoneBlockData.isOwnRecipeId(null));
+        assertFalse(CalciteFromDripstoneBlockData.isOwnRecipe(null, null));
+        assertFalse(CalciteFromDripstoneBlockData.isOwnRecipe(null, CalciteFromDripstoneBlockData.RECIPE_PATH));
+        assertFalse(CalciteFromDripstoneBlockData.isOwnRecipe(CalciteFromDripstoneBlockData.NAMESPACE, null),
                 "null path 必须是 false 而不是 NPE");
     }
 
@@ -149,19 +149,19 @@ class CalciteStonecuttingRecipeDataTest {
 
         JsonElement ingredientElement = recipe.get("ingredient");
         String ingredientId = itemIdOf(ingredientElement);
-        assertEquals(CalciteStonecuttingRecipeData.INGREDIENT_ITEM_ID, ingredientId,
+        assertEquals(CalciteFromDripstoneBlockData.INGREDIENT_ITEM_ID, ingredientId,
                 "打包配方的原料必须与常量一致（冲突检测器按常量判定内容）");
 
         JsonElement resultElement = recipe.get("result");
         String resultId = itemIdOf(resultElement);
         int resultCount = countOf(resultElement);
-        assertEquals(CalciteStonecuttingRecipeData.RESULT_ITEM_ID, resultId,
+        assertEquals(CalciteFromDripstoneBlockData.RESULT_ITEM_ID, resultId,
                 "打包配方的产物必须与常量一致");
-        assertEquals(CalciteStonecuttingRecipeData.RESULT_COUNT, resultCount,
+        assertEquals(CalciteFromDripstoneBlockData.RESULT_COUNT, resultCount,
                 "打包配方的产物数量必须与常量一致（规则承诺 1:1）");
 
-        assertTrue(CalciteStonecuttingRecipeData.ownRecipeAcceptable(
-                        true, resultId, resultCount, CalciteStonecuttingRecipeData.INGREDIENT_ITEM_ID.equals(ingredientId)),
+        assertTrue(CalciteFromDripstoneBlockData.ownRecipeAcceptable(
+                        true, resultId, resultCount, CalciteFromDripstoneBlockData.INGREDIENT_ITEM_ID.equals(ingredientId)),
                 "打包配方必须满足 ownRecipeAcceptable，否则冲突检测器会把本模组配方自身判为冲突");
     }
 
@@ -179,7 +179,7 @@ class CalciteStonecuttingRecipeDataTest {
 
     /** 读取打包资源为 JSON 对象；资源缺失直接失败（不得静默跳过）。 */
     private static JsonObject readJson(String resourcePath) {
-        ClassLoader loader = CalciteStonecuttingRecipeDataTest.class.getClassLoader();
+        ClassLoader loader = CalciteFromDripstoneBlockDataTest.class.getClassLoader();
         try (InputStream stream = loader.getResourceAsStream(resourcePath)) {
             assertNotNull(stream, "测试运行期 classpath 上缺少打包资源（processResources 产物）：" + resourcePath);
             JsonElement element = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));

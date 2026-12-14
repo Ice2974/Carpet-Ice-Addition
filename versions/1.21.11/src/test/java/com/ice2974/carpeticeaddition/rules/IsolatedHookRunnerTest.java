@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 异常类型与简短信息（既有兼容性上报只打印外层异常的 toString）、消息压平换行与长度截断。
  */
 class IsolatedHookRunnerTest {
-    private static final String DESCRIPTION = "calciteStonecuttingRecipe: stonecutter menu sync";
+    private static final String DESCRIPTION = "calciteFromDripstoneBlock: stonecutter menu sync";
 
     @Test
     void allSuccessfulTasksReportOk() {
@@ -158,7 +158,7 @@ class IsolatedHookRunnerTest {
     /**
      * 「配方书段」与「菜单段」分别执行后合并：计数相加、首次根因取先出现者。
      *
-     * <p>用途约束：两段必须都能被尝试（详见 {@code CalciteStonecuttingMenuSyncHelper}），合并后只上报
+     * <p>用途约束：两段必须都能被尝试（详见 {@code CalciteFromDripstoneBlockMenuSyncHelper}），合并后只上报
      * 一次，后一段的失败不得被前一段的聚合异常顶掉。
      */
     @Test

@@ -142,7 +142,7 @@
     ```
   - **修改内置资源包、配方或平台元数据（`fabric.mod.json`、`pack.mcmeta`）**：执行对应元数据与资源包校验：
     ```powershell
-    .\gradlew.bat verifyFabricModJson verifyCraftableCoralBlocksJars verifyCalciteStonecuttingRecipeJars
+    .\gradlew.bat verifyFabricModJson verifyCraftableCoralBlocksJars verifyCalciteFromDripstoneBlockJars
     ```
   - **涉及全项目集成、生命周期或发布工作流**：运行全量 `.\gradlew.bat build`（各平台 `check` 任务已自动级联挂载上述全部 verify 任务）；若修改发布解析相关脚本，在 build 后运行 `python scripts/verify_publish_resolver.py`。
 - 如果因环境限制无法运行验证命令，需要在回复中明确说明未验证内容、原因和风险。

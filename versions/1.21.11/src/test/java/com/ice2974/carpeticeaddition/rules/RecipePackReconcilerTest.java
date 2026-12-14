@@ -17,7 +17,7 @@ class RecipePackReconcilerTest {
     private static List<RecipePackReconciler.PackDesire> desires(boolean coral, boolean calcite) {
         return List.of(
                 new RecipePackReconciler.PackDesire(CORAL, "craftableCoralBlocks", coral),
-                new RecipePackReconciler.PackDesire(CALCITE, "calciteStonecuttingRecipe", calcite));
+                new RecipePackReconciler.PackDesire(CALCITE, "calciteFromDripstoneBlock", calcite));
     }
 
     @Test

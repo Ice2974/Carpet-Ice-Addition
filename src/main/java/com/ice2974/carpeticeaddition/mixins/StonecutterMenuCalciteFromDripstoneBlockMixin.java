@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * 使「无残留」不依赖 vanilla 不变量。
  */
 @Mixin(StonecutterMenu.class)
-public abstract class StonecutterMenuCalciteStonecuttingRecipeMixin implements StonecutterRecipeRefresher {
+public abstract class StonecutterMenuCalciteFromDripstoneBlockMixin implements StonecutterRecipeRefresher {
     @Shadow
     private ItemStack input;
 

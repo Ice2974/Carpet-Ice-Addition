@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings;
+import com.ice2974.carpeticeaddition.settings.CalciteFromDripstoneBlockSettings;
 import com.ice2974.carpeticeaddition.translation.TranslationFormatUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Set;
 
 /**
- * {@code calciteStonecuttingRecipe} 的冲突检测器。
+ * {@code calciteFromDripstoneBlock} 的冲突检测器。
  *
  * <p>判定四条（任一成立即冲突）：
  * <ol>
@@ -47,10 +47,10 @@ import java.util.Set;
  * <p>边界（刻意不做的复杂化）：原料为「超集」（同时接受滴水石块与其它物品）不算冲突，因为规则承诺的
  * 能力仍然成立；结果的数据组件不做逐组件深比较，只按物品 id + 数量判定。
  */
-public final class CalciteStonecuttingRecipeConflictDetector {
+public final class CalciteFromDripstoneBlockConflictDetector {
     private static final Logger LOGGER = LoggerFactory.getLogger("Carpet Ice Addition");
 
-    private CalciteStonecuttingRecipeConflictDetector() {
+    private CalciteFromDripstoneBlockConflictDetector() {
     }
 
     /** 扫描 RecipeManager 判定是否存在冲突。 */
@@ -70,13 +70,13 @@ public final class CalciteStonecuttingRecipeConflictDetector {
 //#else
 //$$         HolderLookup.Provider ctx = server.registryAccess();
 //#endif
-        RecipeConflictDefinition definition = CalciteStonecuttingRecipeData.CONFLICT;
+        RecipeConflictDefinition definition = CalciteFromDripstoneBlockData.CONFLICT;
         Set<String> targets = definition.targets();
 
         boolean[] ownPresent = {false};
         boolean[] ownAcceptable = {false};
         boolean conflict = RecipeConflictScanner.scan(manager.getRecipes(), definition,
-                holder -> true, CalciteStonecuttingRecipeConflictDetector::recipeId, holder -> {
+                holder -> true, CalciteFromDripstoneBlockConflictDetector::recipeId, holder -> {
                     ownPresent[0] = true;
                     ownAcceptable[0] = isOwnRecipeAcceptable(holder.value(), ctx);
                 }, holder -> hasConflictingResult(holder.value(), recipeId(holder), ctx, targets));
@@ -123,7 +123,7 @@ public final class CalciteStonecuttingRecipeConflictDetector {
 //#else
 //$$     static boolean hasConflictingResult(Recipe<?> recipe, String recipeId, HolderLookup.Provider ctx, Set<String> targets) {
 //#endif
-        return StonecuttingRecipeConflictScanner.hasConflictingResult(recipe, recipeId, ctx, CalciteStonecuttingRecipeData.CONFLICT, targets);
+        return StonecuttingRecipeConflictScanner.hasConflictingResult(recipe, recipeId, ctx, CalciteFromDripstoneBlockData.CONFLICT, targets);
     }
 
     /** 本模组配方 id 的内容是否符合规则承诺：切石类型 + 恰好 1 个方解石 + 原料接受滴水石块。 */
@@ -139,7 +139,7 @@ public final class CalciteStonecuttingRecipeConflictDetector {
         }
         ItemStack result = results.get(0);
         Identifier resultId = BuiltInRegistries.ITEM.getKey(result.getItem());
-        return CalciteStonecuttingRecipeData.ownRecipeAcceptable(
+        return CalciteFromDripstoneBlockData.ownRecipeAcceptable(
                 stonecuttingType,
                 resultId == null ? null : resultId.toString(),
                 result.getCount(),
@@ -210,12 +210,12 @@ public final class CalciteStonecuttingRecipeConflictDetector {
 //$$         RecipeConflictLock.Detection result = detectConflict(server)
 //$$                 ? RecipeConflictLock.Detection.CONFLICT : RecipeConflictLock.Detection.NO_CONFLICT;
 //#endif
-        RecipeConflictLock.Transition transition = CalciteStonecuttingRecipeState.LOCK.apply(result,
-                () -> CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe, value -> CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe = value);
+        RecipeConflictLock.Transition transition = CalciteFromDripstoneBlockState.LOCK.apply(result,
+                () -> CalciteFromDripstoneBlockSettings.calciteFromDripstoneBlock, value -> CalciteFromDripstoneBlockSettings.calciteFromDripstoneBlock = value);
         if (transition == RecipeConflictLock.Transition.LOCKED) {
-            broadcast(server, "carpet.rule.calciteStonecuttingRecipe.conflict.locked");
+            broadcast(server, "carpet.rule.calciteFromDripstoneBlock.conflict.locked");
         } else if (transition == RecipeConflictLock.Transition.UNLOCKED) {
-            broadcast(server, "carpet.rule.calciteStonecuttingRecipe.conflict.resolved");
+            broadcast(server, "carpet.rule.calciteFromDripstoneBlock.conflict.resolved");
         }
     }
 

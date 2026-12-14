@@ -2,7 +2,7 @@ package com.ice2974.carpeticeaddition.rules;
 
 /**
  * Duck-typing 接口：由各版本切石机菜单（{@code StonecutterMenu}）的 Mixin 实现，
- * 供 {@code calciteStonecuttingRecipe} 规则在规则切换 / 资源 reload 后重置已打开菜单的配方缓存。
+ * 供 {@code calciteFromDripstoneBlock} 规则在规则切换 / 资源 reload 后重置已打开菜单的配方缓存。
  *
  * <p>放在 common（不依赖 Minecraft 类），平台 Mixin 通过 {@code implements} 接入。
  *
