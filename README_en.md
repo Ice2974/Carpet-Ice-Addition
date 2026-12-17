@@ -21,7 +21,7 @@
 | 26.1.x | Maintained |   |
 | 26.2 | Maintained |   |
 | 26.3 | Maintained |   |
-| 26.4 | Maintained |   |
+| 26.4.x | Maintained |   |
 
 ## Download
 

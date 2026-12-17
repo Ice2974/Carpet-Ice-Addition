@@ -192,6 +192,8 @@ class PublishResolverTests(unittest.TestCase):
 
     def test_label_examples(self):
         for value, expected in [("1.21.11", "1.21.11"), ("1.21~1.21.1", "1.21-1.21.1"),
+                                ("26.4~26.4.1", "26.4.x"), ("26.4.1", "26.4.1"),
+                                ("26.3~26.4.1", "26.3-26.4.1"),
                                 ("26.1~26.1.2", "26.1.x"), ("1.21.8-1.21.7", "1.21.7-1.21.8")]:
             with self.subTest(value=value):
                 self.assertEqual(call("release_label", value), expected)
