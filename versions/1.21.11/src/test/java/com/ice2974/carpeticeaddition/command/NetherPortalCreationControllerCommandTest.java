@@ -67,8 +67,8 @@ class NetherPortalCreationControllerCommandTest {
         Map<String, String> en = CarpetIceAdditionTranslations.get("en_us");
 
         assertEquals("无", zh.get(KEY_LIST_EMPTY));
-        assertEquals("当前白名单（%1$s）：%2$s", zh.get(KEY_WHITELIST_LIST));
-        assertEquals("当前黑名单（%1$s）：%2$s", zh.get(KEY_BLACKLIST_LIST));
+        assertEquals("当前白名单(%1$s)：%2$s", zh.get(KEY_WHITELIST_LIST));
+        assertEquals("当前黑名单(%1$s)：%2$s", zh.get(KEY_BLACKLIST_LIST));
 
         assertEquals("none", en.get(KEY_LIST_EMPTY));
         assertEquals("Current whitelist (%1$s): %2$s", en.get(KEY_WHITELIST_LIST));
@@ -83,7 +83,7 @@ class NetherPortalCreationControllerCommandTest {
                 dictionaryTranslator(CarpetIceAdditionTranslations.get("en_us"));
 
         assertEquals(
-                "当前白名单（0）：无",
+                "当前白名单(0)：无",
                 NetherPortalCreationControllerCommand.formatListMessage(ListType.WHITELIST, Set.of(), zhTranslator)
         );
         assertEquals(
@@ -91,7 +91,7 @@ class NetherPortalCreationControllerCommandTest {
                 NetherPortalCreationControllerCommand.formatListMessage(ListType.WHITELIST, Set.of(), enTranslator)
         );
         assertEquals(
-                "当前黑名单（0）：无",
+                "当前黑名单(0)：无",
                 NetherPortalCreationControllerCommand.formatListMessage(ListType.BLACKLIST, Set.of(), zhTranslator)
         );
         assertEquals(
@@ -106,7 +106,7 @@ class NetherPortalCreationControllerCommandTest {
                 "modid:custom_mob"
         ));
         assertEquals(
-                "当前白名单（3）：minecraft:zombie, minecraft:player, modid:custom_mob",
+                "当前白名单(3)：minecraft:zombie, minecraft:player, modid:custom_mob",
                 NetherPortalCreationControllerCommand.formatListMessage(ListType.WHITELIST, orderedEntries, zhTranslator)
         );
         assertEquals(
