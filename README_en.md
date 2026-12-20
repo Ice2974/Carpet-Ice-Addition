@@ -18,10 +18,7 @@
 | Game Version | Development Status | Last Supported Version |
 | --- | --- | --- |
 | 1.21.x | Maintained |   |
-| 26.1.x | Maintained |   |
-| 26.2 | Maintained |   |
-| 26.3 | Maintained |   |
-| 26.4.x | Maintained |   |
+| 26.x | Maintained |   |
 
 ## Download
 
