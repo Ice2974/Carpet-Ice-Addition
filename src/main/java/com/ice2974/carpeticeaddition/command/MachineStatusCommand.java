@@ -2,7 +2,7 @@ package com.ice2974.carpeticeaddition.command;
 
 import carpet.utils.CommandHelper;
 import com.ice2974.carpeticeaddition.command.MachineStatusConfigManager.MachineRecord;
-import com.ice2974.carpeticeaddition.command.MachineStatusStateUtil.ParsedState;
+import com.ice2974.carpeticeaddition.command.MachineStatusQuery.MachineRuntimeStatus;
 import com.ice2974.carpeticeaddition.translation.TranslationFormatUtil;
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.mojang.brigadier.CommandDispatcher;
@@ -21,7 +21,6 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 //$$ import net.minecraft.commands.suggestions.SuggestionProviders;
 //#endif
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 //#if MC>=12111
 import net.minecraft.network.chat.ClickEvent;
@@ -38,16 +37,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-//#if MC<260000
-import net.minecraft.world.level.block.state.properties.Property;
-//#endif
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-//#if MC<260000
-import java.util.Map;
-//#endif
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
@@ -362,55 +355,7 @@ public final class MachineStatusCommand {
     }
 
     private static MachineRuntimeStatus evaluateStatus(MinecraftServer server, MachineRecord record) {
-        Identifier dimensionId = Identifier.tryParse(MachineStatusStateUtil.normalizeIdentifier(record.dimension()));
-        if (dimensionId == null) {
-            return new MachineRuntimeStatus(
-                    MachineStatusKind.INVALID,
-                    tr("command.carpet-ice-addition.machine_status.current_state.dimension_not_found"),
-                    null,
-                    MachineStatusIssueReason.DIMENSION_UNAVAILABLE
-            );
-        }
-
-        ServerLevel world = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId));
-        if (world == null) {
-            return new MachineRuntimeStatus(
-                    MachineStatusKind.INVALID,
-                    tr("command.carpet-ice-addition.machine_status.current_state.dimension_not_found"),
-                    null,
-                    MachineStatusIssueReason.DIMENSION_UNAVAILABLE
-            );
-        }
-
-        BlockPos pos = new BlockPos(record.x(), record.y(), record.z());
-        LevelChunk chunk = getLoadedChunk(world, pos);
-        if (chunk == null) {
-            return new MachineRuntimeStatus(
-                    MachineStatusKind.UNLOADED,
-                    tr("command.carpet-ice-addition.machine_status.current_state.chunk_not_loaded"),
-                    null,
-                    MachineStatusIssueReason.NONE
-            );
-        }
-
-        String currentStateString = serializeBlockState(chunk.getBlockState(pos));
-        ParsedState savedState = MachineStatusStateUtil.parse(record.shutdownBlockState());
-        ParsedState currentState = MachineStatusStateUtil.parse(currentStateString);
-        if (savedState == null || currentState == null) {
-            return new MachineRuntimeStatus(MachineStatusKind.INVALID, Component.literal(currentStateString), currentStateString, MachineStatusIssueReason.INVALID_STATE);
-        }
-
-        if (!savedState.blockId().equals(currentState.blockId())) {
-            MachineStatusIssueReason reason = currentState.blockId().equals("minecraft:air") && !savedState.blockId().equals("minecraft:air")
-                    ? MachineStatusIssueReason.TARGET_BLOCK_MISSING
-                    : MachineStatusIssueReason.BLOCK_TYPE_CHANGED;
-            return new MachineRuntimeStatus(MachineStatusKind.INVALID, Component.literal(currentStateString), currentStateString, reason);
-        }
-
-        if (savedState.properties().equals(currentState.properties())) {
-            return new MachineRuntimeStatus(MachineStatusKind.STOPPED, Component.literal(currentStateString), currentStateString, MachineStatusIssueReason.NONE);
-        }
-        return new MachineRuntimeStatus(MachineStatusKind.RUNNING, Component.literal(currentStateString), currentStateString, MachineStatusIssueReason.NONE);
+        return MachineStatusQuery.evaluateStatus(server, record);
     }
 
     private static MachineRecord getMachineOrThrow(String name) throws CommandSyntaxException {
@@ -458,8 +403,7 @@ public final class MachineStatusCommand {
     }
 
     private static LevelChunk getLoadedChunk(ServerLevel world, BlockPos pos) {
-        // 存在 FULL 加载票据时，区块的异步结果仍可能尚未完成。此处禁止等待或创建票据。
-        return world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        return MachineStatusQuery.getLoadedChunk(world, pos);
     }
 
     private static String validateMachineName(String rawName) throws CommandSyntaxException {
@@ -524,26 +468,8 @@ public final class MachineStatusCommand {
     }
 
     private static String serializeBlockState(BlockState state) {
-        String blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-//#if MC<260000
-        String properties = state.getValues().entrySet().stream()
-                .sorted(Map.Entry.comparingByKey(Comparator.comparing(Property::getName)))
-                .map(entry -> entry.getKey().getName() + "=" + propertyValueName(entry.getKey(), entry.getValue()))
-//#else
-//$$         String properties = state.getValues()
-//$$                 .sorted(Comparator.comparing(value -> value.property().getName()))
-//$$                 .map(value -> value.property().getName() + "=" + value.valueName())
-//#endif
-                .collect(Collectors.joining(","));
-        return properties.isEmpty() ? blockId : blockId + "[" + properties + "]";
+        return MachineStatusQuery.serializeBlockState(state);
     }
-
-//#if MC<260000
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static String propertyValueName(Property property, Comparable value) {
-        return property.getName(value);
-    }
-//#endif
 
     private static Component formatMachineLine(MachineRecord record, MachineStatusKind kind) {
         MutableComponent line = Component.empty();
@@ -673,12 +599,7 @@ public final class MachineStatusCommand {
     }
 
     private static ChatFormatting statusFormatting(MachineStatusKind kind) {
-        return switch (kind) {
-            case INVALID -> ChatFormatting.RED;
-            case RUNNING -> ChatFormatting.YELLOW;
-            case STOPPED -> ChatFormatting.GREEN;
-            case UNLOADED -> ChatFormatting.GRAY;
-        };
+        return kind.formatting();
     }
 
     private static List<String> machineNames() {
@@ -713,27 +634,6 @@ public final class MachineStatusCommand {
 
     private static String repeat(char ch, int count) {
         return String.valueOf(ch).repeat(Math.max(0, count));
-    }
-
-    private enum MachineStatusIssueReason {
-        NONE(null),
-        DIMENSION_UNAVAILABLE("command.carpet-ice-addition.machine_status.info.reason.dimension_unavailable"),
-        BLOCK_TYPE_CHANGED("command.carpet-ice-addition.machine_status.info.reason.block_type_changed"),
-        TARGET_BLOCK_MISSING("command.carpet-ice-addition.machine_status.info.reason.block_missing"),
-        INVALID_STATE("command.carpet-ice-addition.machine_status.info.reason.invalid_state");
-
-        private final String translationKey;
-
-        MachineStatusIssueReason(String translationKey) {
-            this.translationKey = translationKey;
-        }
-
-        public String translationKey() {
-            return this.translationKey;
-        }
-    }
-
-    private record MachineRuntimeStatus(MachineStatusKind kind, Component currentStateText, String currentStateRaw, MachineStatusIssueReason reason) {
     }
 
     private record MachineWithStatus(MachineRecord record, MachineRuntimeStatus status) {

@@ -88,6 +88,7 @@
 ### Behavior Notes
 
 - If machine configuration loading fails, empty records are used temporarily and further record changes are rejected to protect existing data. Fix the configuration file, then restart the server or re-enter the world.
+- To receive real-time chat notifications when registered machine states change, subscribe to `/log machineStatus`; see the [Logger List](loggers_en.md#machinestatus).
 
 ## /netherPortalCreationController
 
