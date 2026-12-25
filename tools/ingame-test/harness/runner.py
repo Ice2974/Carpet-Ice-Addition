@@ -1,0 +1,586 @@
+"""测试用例调度引擎、上下文隔离管理与受控反向验证框架。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import time
+import traceback
+from typing import Any, Callable, Optional
+
+from .assertions import (
+    BlockPos,
+    CommandOutcome,
+    TestAssertionError,
+    assert_block,
+    assert_no_server_errors,
+    check_block,
+    ensure_scoreboard,
+    exec_with_brigadier,
+    read_world_json,
+)
+from .rcon import strip_formatting_codes
+from .server import ManagedServer
+from .ticks import frozen_ticks, query_gametime, step_ticks, wait_ticks
+
+
+@dataclass(frozen=True)
+class CaseSpec:
+    """单个游戏内测试用例元数据。"""
+
+    case_id: str
+    title: str
+    fn: Callable[["TestContext"], None]
+    tags: tuple[str, ...] = ()
+    expect_failure: bool = False
+    expected_error_types: tuple[type[BaseException], ...] = (AssertionError, TimeoutError)
+    expected_error_substring: str = ""
+    requires_client: bool = False
+
+
+@dataclass
+class CaseResult:
+    """单个用例的执行结果与失败定位快照。"""
+
+    case_id: str
+    title: str
+    status: str  # PASS | FAIL | ERROR
+    outcome_kind: str  # passed | expected_failure_caught | failed | negative_false_pass | error
+    duration_sec: float
+    expect_failure: bool
+    tags: list[str] = field(default_factory=list)
+    message: str = ""
+    failure_channel: str = ""
+    failure_details: dict[str, Any] = field(default_factory=dict)
+    command_history: list[dict[str, Any]] = field(default_factory=list)
+    recent_server_logs: list[str] = field(default_factory=list)
+    player_chat_snapshots: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    traceback_text: str = ""
+
+
+class SuiteRegistry:
+    """测试套件注册表。"""
+
+    def __init__(self, name: str, description: str, manual_only_notes: Optional[list[str]] = None) -> None:
+        self.name = name
+        self.description = description
+        self.manual_only_notes = manual_only_notes or []
+        self.cases: list[CaseSpec] = []
+
+    def case(
+        self,
+        case_id: str,
+        *,
+        title: str,
+        tags: tuple[str, ...] = (),
+        expect_failure: bool = False,
+        expected_error_types: tuple[type[BaseException], ...] = (AssertionError, TimeoutError),
+        expected_error_substring: str = "",
+        requires_client: bool = False,
+    ) -> Callable[[Callable[["TestContext"], None]], Callable[["TestContext"], None]]:
+        def decorator(fn: Callable[["TestContext"], None]) -> Callable[["TestContext"], None]:
+            self.cases.append(
+                CaseSpec(
+                    case_id=case_id,
+                    title=title,
+                    fn=fn,
+                    tags=tags,
+                    expect_failure=expect_failure,
+                    expected_error_types=expected_error_types,
+                    expected_error_substring=expected_error_substring,
+                    requires_client=requires_client,
+                )
+            )
+            return fn
+
+        return decorator
+
+
+class TestContext:
+    """传递给每个测试用例的隔离执行上下文。"""
+
+    def __init__(
+        self,
+        server: ManagedServer,
+        case_index: int,
+        player_factory: Optional[Callable[[], Any]] = None,
+    ) -> None:
+        self.server = server
+        self._case_index = case_index
+        self._player_factory = player_factory
+        self._player_manager: Any = None
+        self._base_x = 128 + case_index * 32
+        self._sub_offset = 0
+        self._command_history: list[dict[str, Any]] = []
+        self._registered_machines: list[str] = []
+        self._changed_carpet_rules: dict[str, str] = {}
+        self._spawned_bots: list[str] = []
+        self._forceload_dims: set[str] = set()
+        self._forceloaded_chunks: set[tuple[str, int, int]] = set()
+        self._touched_regions: list[tuple[str, BlockPos, BlockPos]] = []
+        self._connected_players: list[Any] = []
+        self._op_players: set[str] = set()
+        self.log_mark = server.log_mark()
+
+    # ---- 空间分配与清理追踪 ----
+
+    def alloc_pos(self, dx: int = 0, dy: int = 0, dz: int = 0, *, ensure_loaded: bool = True) -> BlockPos:
+        """分配本用例独占区域的方块坐标（地表在 y=63，空地从 y=64 起），默认自动强加载所在区块。"""
+        pos = BlockPos(self._base_x + self._sub_offset * 6 + dx, 64 + dy, dz)
+        self._sub_offset += 1
+        if ensure_loaded:
+            self.ensure_chunk_loaded(pos)
+        return pos
+
+    def ensure_chunk_loaded(self, pos: BlockPos, dimension: str = "minecraft:overworld") -> None:
+        """确保目标坐标所在区块处于完整加载状态（适配 MC 1.21.9+ 无常驻出生点区块特性）。"""
+        self.forceload_add(pos, dimension=dimension)
+        self.wait_ticks(1)
+
+    def track_machine(self, name: str) -> None:
+        if name not in self._registered_machines:
+            self._registered_machines.append(name)
+
+    def untrack_machine(self, name: str) -> None:
+        if name in self._registered_machines:
+            self._registered_machines.remove(name)
+
+    def track_region(self, p1: BlockPos, p2: BlockPos, dimension: str = "minecraft:overworld") -> None:
+        self._touched_regions.append((dimension, p1, p2))
+
+    # ---- RCON 与四通道辅助方法 ----
+
+    def rcon(self, cmd: str, timeout: Optional[float] = None) -> str:
+        """执行 RCON 命令并记录审计历史。"""
+        resp = strip_formatting_codes(self.server.rcon.command(cmd, timeout=timeout))
+        self._command_history.append({"via": "rcon", "command": cmd, "feedback": resp})
+        return resp
+
+    def exec_result(self, cmd: str) -> CommandOutcome:
+        """单次执行命令并同步采集反馈、Brigadier success 与 result。"""
+        outcome = exec_with_brigadier(self.server.rcon, cmd)
+        self._command_history.append(
+            {
+                "via": "rcon+brigadier",
+                "command": outcome.command,
+                "feedback": outcome.feedback,
+                "success": outcome.success,
+                "result": outcome.result,
+            }
+        )
+        return outcome
+
+    def rcon_expect_success(self, cmd: str, *, expected_result: Optional[int] = None) -> CommandOutcome:
+        """执行命令并断言 Brigadier success == 1（可选断言精确整型 result）。"""
+        outcome = self.exec_result(cmd)
+        if outcome.success != 1:
+            raise TestAssertionError(
+                f"命令执行失败（Brigadier success={outcome.success}, result={outcome.result}）: "
+                f"cmd={outcome.command!r}, feedback={outcome.feedback!r}",
+                channel="brigadier",
+                details={"command": outcome.command, "feedback": outcome.feedback, "success": outcome.success, "result": outcome.result},
+            )
+        if expected_result is not None and outcome.result != expected_result:
+            raise TestAssertionError(
+                f"命令 Brigadier result 不匹配: cmd={outcome.command!r}, expected={expected_result}, actual={outcome.result}",
+                channel="brigadier",
+                details={"command": outcome.command, "expected": expected_result, "actual": outcome.result},
+            )
+        return outcome
+
+    def set_block(
+        self,
+        pos: BlockPos,
+        block_state: str,
+        dimension: str = "minecraft:overworld",
+        mode: str = "replace",
+    ) -> str:
+        """在指定维度和坐标放置方块并登记清理区域。"""
+        self.track_region(pos, pos, dimension)
+        return self.rcon(f"execute in {dimension} run setblock {pos.xyz} {block_state} {mode}")
+
+    def fill(
+        self,
+        p1: BlockPos,
+        p2: BlockPos,
+        block_state: str,
+        dimension: str = "minecraft:overworld",
+        mode: str = "replace",
+    ) -> str:
+        """在指定维度填充方块区域并登记清理区域。"""
+        self.track_region(p1, p2, dimension)
+        return self.rcon(f"execute in {dimension} run fill {p1.xyz} {p2.xyz} {block_state} {mode}")
+
+    def check_block(self, pos: BlockPos, predicate: str, dimension: str = "minecraft:overworld") -> bool:
+        return check_block(self.server.rcon, pos, predicate, dimension=dimension)
+
+    def assert_block(
+        self,
+        pos: BlockPos,
+        predicate: str,
+        dimension: str = "minecraft:overworld",
+        note: str = "",
+    ) -> None:
+        assert_block(self.server.rcon, pos, predicate, dimension=dimension, note=note)
+
+    def set_carpet_rule(self, rule: str, value: str, restore_value: str) -> str:
+        """修改 Carpet 规则并记录用例结束时的还原值。"""
+        if rule not in self._changed_carpet_rules:
+            self._changed_carpet_rules[rule] = restore_value
+        return self.rcon(f"carpet {rule} {value}")
+
+    def forceload_add(self, pos: BlockPos, dimension: str = "minecraft:overworld") -> CommandOutcome:
+        chunk_key = (dimension, pos.x >> 4, pos.z >> 4)
+        self._forceload_dims.add(dimension)
+        outcome = self.exec_result(f"execute in {dimension} run forceload add {pos.x} {pos.z}")
+        if outcome.success == 1 or "No chunks were marked" in outcome.feedback:
+            self._forceloaded_chunks.add(chunk_key)
+            return outcome
+        raise TestAssertionError(
+            f"forceload add 失败: dim={dimension}, pos={pos.xyz}, feedback={outcome.feedback!r}",
+            channel="brigadier",
+            details={"dimension": dimension, "pos": pos.xyz, "feedback": outcome.feedback},
+        )
+
+    def forceload_remove(self, pos: BlockPos, dimension: str = "minecraft:overworld") -> CommandOutcome:
+        self._forceload_dims.add(dimension)
+        self._forceloaded_chunks.discard((dimension, pos.x >> 4, pos.z >> 4))
+        return self.exec_result(f"execute in {dimension} run forceload remove {pos.x} {pos.z}")
+
+    def spawn_fake_player(
+        self,
+        name: str,
+        pos: BlockPos,
+        *,
+        yaw: float = 0.0,
+        pitch: float = 0.0,
+        dimension: str = "minecraft:overworld",
+        gamemode: str = "survival",
+        timeout: float = 20.0,
+    ) -> str:
+        """通过 Carpet /player 召唤假人，等待其异步 profile 解析完成并真正进入世界。"""
+        if name not in self._spawned_bots:
+            self._spawned_bots.append(name)
+        resp = self.rcon(
+            f"player {name} spawn at {pos.x + 0.5} {pos.y} {pos.z + 0.5} "
+            f"facing {yaw} {pitch} in {dimension} in {gamemode}"
+        )
+        # Carpet 假人默认异步查询 Mojang profile，需轮询确认实体已实际入服
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self.exec_result(f"execute if entity {name}").success == 1:
+                self.wait_ticks(2)
+                return resp
+            self.wait_ticks(2)
+        raise TimeoutError(f"等待 Carpet 假人 {name} 进入世界超时（{timeout:.1f}s）: spawn_resp={resp!r}")
+
+    def kill_fake_player(self, name: str) -> None:
+        self.rcon(f"player {name} kill")
+        if name in self._spawned_bots:
+            self._spawned_bots.remove(name)
+
+    # ---- 游戏刻同步 ----
+
+    def gametime(self) -> int:
+        return query_gametime(self.server.rcon)
+
+    def wait_ticks(self, ticks: int, timeout: Optional[float] = None) -> tuple[int, int]:
+        return wait_ticks(self.server.rcon, ticks, timeout=timeout)
+
+    def frozen_ticks(self):
+        return frozen_ticks(self.server.rcon)
+
+    def step_ticks(self, ticks: int, timeout: Optional[float] = None) -> tuple[int, int]:
+        return step_ticks(self.server.rcon, ticks, timeout=timeout)
+
+    # ---- 持久化与日志 ----
+
+    def read_world_json(self, relative_path: str) -> Any:
+        return read_world_json(self.server.world_dir(), relative_path)
+
+    def assert_no_server_errors(self, since_mark: Optional[int] = None, ignore_substrings: tuple[str, ...] = ()) -> None:
+        mark = self.log_mark if since_mark is None else since_mark
+        assert_no_server_errors(self.server.logs_since(mark), ignore_substrings=ignore_substrings)
+
+    def restart_server(self) -> None:
+        """断开全部无头客户端、重启隔离服务端并重新初始化测试计分板。"""
+        self._disconnect_all_players()
+        self.server.restart()
+        ensure_scoreboard(self.server.rcon)
+
+    # ---- Phase 1B：可选无头原版客户端接口 ----
+
+    def connect_player(self, username: str, *, op: bool = False, timeout: float = 20.0) -> Any:
+        """按需连接一个独立无头原版客户端（仅当启用 Phase 1B 时可用）。"""
+        if self._player_factory is None:
+            raise RuntimeError("当前运行未启用无头客户端能力（Phase 1B PlayerClient 未初始化）")
+        if self._player_manager is None:
+            self._player_manager = self._player_factory()
+
+        client = self._player_manager.connect(
+            host=self.server.host,
+            port=self.server.mc_port,
+            username=username,
+            timeout=timeout,
+        )
+        self._connected_players.append(client)
+        # 等待玩家实体完全进入服务端在线列表
+        self.wait_ticks(2)
+        if op:
+            self.rcon(f"op {username}")
+            self._op_players.add(username)
+        else:
+            self.rcon(f"deop {username}")
+            self._op_players.discard(username)
+        self.wait_ticks(1)
+        # 清空进服欢迎消息，保持干净观察基线
+        self.sync_player(client)
+        client.clear_messages()
+        return client
+
+    def sync_player(self, client: Any, *, extra_ticks: int = 1, timeout: float = 10.0) -> None:
+        """推进 extra_ticks 游戏刻后发送 TCP FIFO 排空屏障。
+
+        有效范围说明：
+        - 保证在 tellraw 执行前已由服务端主线程入队该玩家 TCP 连接的系统聊天包全部到达客户端，
+          消除网络与 I/O 缓冲竞态；
+        - 不保证尚未到达触发刻的延迟事件（如红石灯 4 gt 熄灭、活塞 2 gt 移动、区块延迟卸载、
+          异步 Mojang profile 查询）已完成；此类场景须先通过 wait_ticks/step_ticks 或状态轮询确认。
+        """
+        if extra_ticks > 0:
+            self.wait_ticks(extra_ticks)
+        token = client.next_barrier_token()
+        self.rcon(f'tellraw {client.username} {{"text":"{token}"}}')
+        client.wait_for_barrier(token, timeout=timeout)
+
+    def _disconnect_all_players(self) -> None:
+        for client in list(self._connected_players):
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+        self._connected_players.clear()
+
+    def collect_player_snapshots(self) -> dict[str, list[dict[str, Any]]]:
+        snapshots: dict[str, list[dict[str, Any]]] = {}
+        for client in self._connected_players:
+            try:
+                snapshots[client.username] = client.snapshot_messages()
+            except Exception:
+                pass
+        return snapshots
+
+    # ---- 用例后隔离清理 ----
+
+    def teardown(self) -> None:
+        """尽力清理本用例产生的全部状态，避免用例间污染。"""
+        try:
+            self.server.rcon.command("tick unfreeze")
+        except Exception:
+            pass
+
+        # 清理全部在线玩家及假人的 logger 订阅
+        for client in list(self._connected_players):
+            try:
+                self.server.rcon.command(f"log clear {client.username}")
+            except Exception:
+                pass
+            if client.username in self._op_players:
+                try:
+                    self.server.rcon.command(f"deop {client.username}")
+                except Exception:
+                    pass
+        self._disconnect_all_players()
+        self._op_players.clear()
+
+        for bot in list(self._spawned_bots):
+            try:
+                self.server.rcon.command(f"log clear {bot}")
+            except Exception:
+                pass
+            try:
+                self.server.rcon.command(f"player {bot} kill")
+            except Exception:
+                pass
+        self._spawned_bots.clear()
+
+        # 还原 Carpet 规则（确保 commandMachineStatus 可用于后续删除记录）
+        for rule, restore_val in self._changed_carpet_rules.items():
+            try:
+                self.server.rcon.command(f"carpet {rule} {restore_val}")
+            except Exception:
+                pass
+        self._changed_carpet_rules.clear()
+
+        # 删除本用例登记的机器（并兜底读取磁盘 JSON 清除重命名后的残留记录）
+        for name in list(self._registered_machines):
+            try:
+                self.server.rcon.command(f'machineStatus remove "{name}"')
+            except Exception:
+                pass
+        self._registered_machines.clear()
+
+        try:
+            data = self.read_world_json("carpet-ice-addition/machine_status.json")
+            for item in data.get("machines", []):
+                mname = item.get("name")
+                if mname:
+                    self.server.rcon.command(f'machineStatus remove "{mname}"')
+        except Exception:
+            pass
+
+        # 清理触及的方块区域（避免残留红石/活塞干扰）
+        for dim, p1, p2 in reversed(self._touched_regions):
+            min_x, max_x = min(p1.x, p2.x), max(p1.x, p2.x)
+            min_y, max_y = min(p1.y, p2.y), max(p1.y, p2.y)
+            min_z, max_z = min(p1.z, p2.z), max(p1.z, p2.z)
+            try:
+                self.server.rcon.command(
+                    f"execute in {dim} run fill {min_x} {min_y} {min_z} {max_x} {max_y} {max_z} minecraft:air"
+                )
+            except Exception:
+                pass
+        self._touched_regions.clear()
+
+        for dim in list(self._forceload_dims):
+            try:
+                self.server.rcon.command(f"execute in {dim} run forceload remove all")
+            except Exception:
+                pass
+        self._forceload_dims.clear()
+        self._forceloaded_chunks.clear()
+
+        try:
+            wait_ticks(self.server.rcon, 2, timeout=5.0)
+        except Exception:
+            pass
+
+
+def run_cases(
+    server: ManagedServer,
+    cases: list[CaseSpec],
+    *,
+    player_factory: Optional[Callable[[], Any]] = None,
+) -> list[CaseResult]:
+    """顺序执行选中用例并返回完整结果列表。"""
+    ensure_scoreboard(server.rcon)
+    results: list[CaseResult] = []
+
+    for idx, spec in enumerate(cases):
+        if not server.is_alive():
+            rc = server.exit_code()
+            err_msg = f"无头服务端在执行 {spec.case_id} 前已异常退出（exit={rc}），终止后续用例"
+            results.append(
+                CaseResult(
+                    case_id=spec.case_id,
+                    title=spec.title,
+                    status="ERROR",
+                    outcome_kind="error",
+                    duration_sec=0.0,
+                    expect_failure=spec.expect_failure,
+                    tags=list(spec.tags),
+                    message=err_msg,
+                    failure_channel="server_exited",
+                    failure_details={"exit_code": rc},
+                    recent_server_logs=server.tail_logs(40),
+                )
+            )
+            print(f"[ERROR] {spec.case_id} (0.00s) {spec.title} — {err_msg}", flush=True)
+            break
+
+        ctx = TestContext(server, case_index=idx, player_factory=player_factory)
+        t0 = time.monotonic()
+        status = "PASS"
+        outcome_kind = "passed"
+        message = ""
+        failure_channel = ""
+        failure_details: dict[str, Any] = {}
+        tb_text = ""
+
+        try:
+            spec.fn(ctx)
+            if spec.expect_failure:
+                status = "FAIL"
+                outcome_kind = "negative_false_pass"
+                failure_channel = "negative_check"
+                message = "受控反向验证未按预期失败（存在虚假通过风险）"
+            else:
+                # 正常用例默认额外检查增量服务端日志无新增异常
+                ctx.assert_no_server_errors()
+        except spec.expected_error_types as exc:
+            if spec.expect_failure:
+                if spec.expected_error_substring and spec.expected_error_substring not in str(exc):
+                    status = "FAIL"
+                    outcome_kind = "failed"
+                    failure_channel = "negative_check_mismatch"
+                    message = (
+                        f"受控反向验证抛出了异常，但不符合预期失败原因: "
+                        f"expected_substring={spec.expected_error_substring!r}, actual={str(exc)!r}"
+                    )
+                    tb_text = traceback.format_exc()
+                else:
+                    status = "PASS"
+                    outcome_kind = "expected_failure_caught"
+                    message = f"受控反向验证如期检出失败（{type(exc).__name__}）: {exc}"
+            else:
+                status = "FAIL"
+                outcome_kind = "failed"
+                message = str(exc)
+                failure_channel = getattr(exc, "channel", type(exc).__name__)
+                failure_details = getattr(exc, "details", {})
+                tb_text = traceback.format_exc()
+        except Exception as exc:
+            status = "ERROR"
+            outcome_kind = "error"
+            if not server.is_alive():
+                failure_channel = "server_exited"
+                failure_details = {"exit_code": server.exit_code()}
+                message = f"服务端运行期间异常退出（exit={server.exit_code()}）: {type(exc).__name__}: {exc}"
+            else:
+                failure_channel = "unexpected_exception"
+                message = f"{type(exc).__name__}: {exc}"
+            tb_text = traceback.format_exc()
+        finally:
+            player_snapshots = ctx.collect_player_snapshots()
+            recent_logs = server.logs_since(ctx.log_mark)[-40:]
+            if server.is_alive():
+                try:
+                    ctx.teardown()
+                except Exception as cleanup_exc:
+                    if status == "PASS":
+                        status = "ERROR"
+                        outcome_kind = "error"
+                        failure_channel = "teardown_error"
+                        message = f"用例清理失败: {cleanup_exc}"
+                        tb_text = traceback.format_exc()
+            else:
+                ctx._disconnect_all_players()
+
+        duration = round(time.monotonic() - t0, 3)
+        results.append(
+            CaseResult(
+                case_id=spec.case_id,
+                title=spec.title,
+                status=status,
+                outcome_kind=outcome_kind,
+                duration_sec=duration,
+                expect_failure=spec.expect_failure,
+                tags=list(spec.tags),
+                message=message,
+                failure_channel=failure_channel,
+                failure_details=failure_details,
+                command_history=ctx._command_history[-30:],
+                recent_server_logs=recent_logs,
+                player_chat_snapshots=player_snapshots,
+                traceback_text=tb_text,
+            )
+        )
+        if outcome_kind == "expected_failure_caught":
+            badge = "PASS:NEG"
+        elif status == "PASS":
+            badge = "PASS"
+        else:
+            badge = status
+        extra = f" — {message}" if message else ""
+        print(f"[{badge}] {spec.case_id} ({duration:.2f}s) {spec.title}{extra}", flush=True)
+
+    return results

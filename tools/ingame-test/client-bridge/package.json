@@ -1,0 +1,10 @@
+{
+  "name": "carpet-ice-addition-ingame-test-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal NDJSON bridge over minecraft-protocol for headless player packet observation in isolated tests",
+  "dependencies": {
+    "minecraft-protocol": "1.68.0"
+  }
+}
