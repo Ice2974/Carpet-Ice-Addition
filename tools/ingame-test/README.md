@@ -18,9 +18,12 @@
 
 ## 2. 网络与环境隔离
 
-- 隔离服务端工作目录、存档、日志与报告均位于 `.tmp/ingame-test/<run-id>/`，不污染 `versions/*/run/` 或任何外部存档。
-- 隔离 `server.properties` 强制限定 `server-ip=127.0.0.1`、动态分配空闲端口与随机一次性 `rcon.password`，并显式关闭 `enable-query`、`enable-status`、`enable-jmx-monitoring`、`management-server-enabled`、`accepts-transfers` 与广播选项；同时设置 `pause-when-empty-seconds=0` 避免空服暂停游戏刻。
-- RCON 客户端与无头客户端均强制校验目标主机为本机回环地址（`127.0.0.1` / `localhost` / `::1`），防止误连外部或生产服务器。
+- **参数校验与目录隔离**：运行器在创建任何目录前先按被测仓库 `settings.json` 白名单校验 `--mc-version`（拒绝路径分隔符、`..` 或未登记版本）；随后在 `.tmp/ingame-test/` 下通过 `tempfile.mkdtemp()` 原子创建本次运行独占目录并写入所有权标记，不污染 `versions/*/run/` 或任何外部存档。
+- **递归删除保护**：退出自动清理 `server/` 前强制校验真实路径严格位于 `.tmp/ingame-test/` 内、路径链及子树中不存在任何符号链接或 Windows junction，且本次运行所有权标记匹配；任一条件无法确认安全时直接拒绝删除并告警。
+- **并发隔离与限制**：
+  - 同秒内并发启动多个运行实例各自持有独占 `mkdtemp` 运行目录与独立报告目录，互不覆盖；共享 `.tmp/ingame-test/node-deps/` 通过跨进程独占文件锁 + 双重检查保护冷启动 `npm ci` 安装。
+  - **并发限制**：并发运行时不要将多个进程指向同一个 `--report-dir`；针对同一 `--target-repo` 并发触发 Gradle 导出时会受 Gradle 项目锁串行排队，且本机端口/内存受限，不建议无节制高频并发压测同一工作区。
+- **网络回环隔离**：隔离 `server.properties` 强制限定 `server-ip=127.0.0.1`、动态分配空闲端口与随机一次性 `rcon.password`，并显式关闭 `enable-query`、`enable-status`、`enable-jmx-monitoring`、`management-server-enabled`、`accepts-transfers` 与广播选项；同时设置 `pause-when-empty-seconds=0` 避免空服暂停游戏刻。RCON 客户端与无头客户端均强制校验目标主机为本机回环地址（`127.0.0.1` / `localhost` / `::1`）。
 - `--target-repo` 仅以只读源码方式调用目标仓库的 Gradle 导出任务（写入其已忽略的 `build/` 缓存），不修改目标仓库源码或 Git 状态。
 
 ---
@@ -40,11 +43,11 @@
 | `--keep-workdir` | 关闭 | 结束后保留 `.tmp/ingame-test/<run-id>/server/` 隔离存档供排查 |
 | `--startup-timeout` | `120` | 无头服务端就绪等待超时（秒） |
 
-**进程退出码约定**：
-- `0`：全部正向用例通过（`PASS`），且所有启用的受控反向验证用例均按预期精准检出失败（`PASS:NEG`）。
-- `1`：存在实际测试失败（`FAIL`）、运行期异常（`ERROR`）或受控反向验证未检出错误（`negative_false_pass`）。
-- `2`：基础设施错误（如套件加载失败、Gradle 导出失败、无头客户端初始化失败、服务端启动超时或崩溃）。
-- `130`：运行器收到外部中断信号（`SIGINT` / `SIGTERM`），已输出错误报告并完成进程清理。
+**进程退出码与报告状态约定**：
+- `0`（`PASSED`）：全部选中用例均已执行且全部通过（正向 `PASS` + 受控反向 `PASS:NEG`），且最终服务端存活检查通过。
+- `1`（`FAILED`）：基础设施正常（服务端全程存活），但存在实际测试失败（`FAIL`，含 `negative_false_pass`）或用例级未预期异常（`ERROR`）。
+- `2`（`INFRA_ERROR`）：基础设施错误，包括参数/版本白名单校验失败、套件加载失败、Gradle 导出失败、无头客户端初始化失败、服务端启动超时或失败，以及**测试运行期间或最终汇总前服务端意外退出**（未执行的剩余用例将在报告中明确记为 `NOT_RUN`）。
+- `130`（`INFRA_ERROR`）：运行器收到外部中断信号（`SIGINT` / `SIGTERM` / `SIGBREAK`），已输出错误报告并完成进程清理。
 
 ---
 
@@ -56,20 +59,21 @@
 # 1. 运行基础命令运行器自检（纯 RCON + 日志，不启用无头客户端）
 python tools/ingame-test/run_tests.py --mc-version 1.21.11 --suite core_smoke --include-negative
 
-# 2. 针对指定被测工作区运行 machineStatus Logger 完整验收（MS-01~MS-20 + NEG-01~NEG-04）
+# 2. 直接对当前仓库运行 machineStatus Logger 完整验收（MS-01~MS-20 + NEG-01~NEG-04）
 python tools/ingame-test/run_tests.py `
-  --target-repo <path-to-target-repo> `
   --mc-version 1.21.11 `
   --suite machine_status_logger `
   --include-negative
 
-# 3. 仅复现单个或多个指定用例并保留临时服务端目录
+# 3. 仅复现单个或多个指定用例并保留临时服务端目录（跨工作区验收其他分支时可附加 --target-repo <path>）
 python tools/ingame-test/run_tests.py `
-  --target-repo <path-to-target-repo> `
   --mc-version 1.21.11 `
   --suite machine_status_logger `
   --case MS-05,MS-20 `
   --keep-workdir
+
+# 4. 运行测试框架自身的轻量回归单元测试（无需启动 Minecraft 服务端）
+python -B -m unittest discover -s tools/ingame-test/tests -v
 ```
 
 ---

@@ -26,9 +26,10 @@ SUITE = SuiteRegistry(
 def smoke_startup_and_commands(ctx: TestContext) -> None:
     resp_carpet = ctx.rcon("carpet commandMachineStatus")
     assert_contains(resp_carpet, "commandMachineStatus", note="Carpet 规则已注册")
-    outcome = ctx.exec_result("machineStatus list")
-    assert_equal(outcome.result, 0, channel="brigadier", note="初始状态应无机器记录")
-    ctx.assert_no_server_errors()
+    # 合法空列表在 MC 1.21.11 中返回 Brigadier success=1, result=0；命令未注册或失败返回 success=0
+    ctx.rcon_expect_success("machineStatus list", expected_result=0)
+    # 显式从游标 0 开始校验，覆盖服务端启动、Mixin 加载与世界初始化全阶段日志
+    ctx.assert_no_server_errors(since_mark=0)
 
 
 @SUITE.case("SMOKE-02", title="实时游戏刻等待与冻结步进确定性验证", tags=("smoke", "ticks"))
@@ -59,20 +60,17 @@ def smoke_four_channel_machine_status(ctx: TestContext) -> None:
     assert "smoke_farm" in names, f"落盘配置未包含 smoke_farm: {disk_data}"
 
     # 初始为 STOPPED
-    stopped_res = ctx.exec_result("machineStatus list stopped")
-    assert_equal(stopped_res.result, 1, channel="brigadier", note="初始应为 1 台关机")
+    ctx.rcon_expect_success("machineStatus list stopped", expected_result=1)
 
     # 切换方块状态后变为 RUNNING
     ctx.set_block(pos, "minecraft:lever[face=floor,facing=north,powered=true]")
     ctx.assert_block(pos, "minecraft:lever[face=floor,facing=north,powered=true]")
-    running_res = ctx.exec_result("machineStatus list running")
-    assert_equal(running_res.result, 1, channel="brigadier", note="切换后应为 1 台运行中")
+    ctx.rcon_expect_success("machineStatus list running", expected_result=1)
 
-    # 删除后归零
+    # 删除后归零（同时断言 Brigadier success==1 且 result==0）
     ctx.rcon_expect_success("machineStatus remove smoke_farm", expected_result=1)
     ctx.untrack_machine("smoke_farm")
-    after_res = ctx.exec_result("machineStatus list")
-    assert_equal(after_res.result, 0, channel="brigadier", note="删除后应归零")
+    ctx.rcon_expect_success("machineStatus list", expected_result=0)
 
 
 @SUITE.case("SMOKE-04", title="同存档服务端重启持久化验证", tags=("smoke", "restart"))
@@ -86,10 +84,9 @@ def smoke_server_restart_persistence(ctx: TestContext) -> None:
 
     ctx.restart_server()
 
-    # 重启后机器记录与方块状态均保持完整
+    # 重启后机器记录与方块状态均保持完整；ctx.log_mark 早于停服，覆盖停服、重启启动与重载后全阶段日志
     ctx.assert_block(pos, "minecraft:redstone_lamp[lit=false]", note="重启后世界方块仍存在")
-    list_res = ctx.exec_result("machineStatus list stopped")
-    assert_equal(list_res.result, 1, channel="brigadier", note="重启后应自动恢复记录且为关机")
+    ctx.rcon_expect_success("machineStatus list stopped", expected_result=1)
     ctx.assert_no_server_errors()
 
 

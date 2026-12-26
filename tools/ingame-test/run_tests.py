@@ -25,13 +25,16 @@ if str(TOOL_ROOT) not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT))
 
 from harness.report import write_infra_error_report, write_reports
-from harness.runner import SuiteRegistry, run_cases
+from harness.runner import SuiteRegistry, determine_exit_code, run_cases
 from harness.server import (
     ManagedServer,
     ServerLifecycleError,
+    UnsafeDeletionError,
+    create_isolated_run_dir,
     export_launch_spec,
     inspect_repo_fingerprint,
-    remove_tree_with_retry,
+    safe_remove_owned_dir,
+    validate_mc_version,
 )
 
 DEFAULT_SUITES = {
@@ -100,6 +103,17 @@ def main(argv: list[str]) -> int:
     tool_repo_root = TOOL_ROOT.parents[1]
     target_repo_root = Path(args.target_repo).resolve() if args.target_repo else tool_repo_root
 
+    if not target_repo_root.is_dir():
+        print(f"[ERROR] 被测仓库目录不存在: {target_repo_root}", file=sys.stderr)
+        return 2
+
+    # P1 安全边界：在创建任何运行目录之前，先按被测仓库 settings.json 严格校验 --mc-version
+    try:
+        validated_mc_version = validate_mc_version(target_repo_root, args.mc_version)
+    except ValueError as exc:
+        print(f"[ERROR] 参数校验失败: {exc}", file=sys.stderr)
+        return 2
+
     try:
         suite = load_suite(args.suite)
     except Exception as exc:
@@ -121,10 +135,12 @@ def main(argv: list[str]) -> int:
         print("[ERROR] 没有匹配到任何可执行测试用例。", file=sys.stderr)
         return 2
 
-    run_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{args.suite}-{args.mc_version}"
     tmp_root = tool_repo_root / ".tmp" / "ingame-test"
-    run_dir = tmp_root / run_id
-    run_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        run_dir, run_owner_token = create_isolated_run_dir(tmp_root, suite.name, validated_mc_version)
+    except Exception as exc:
+        print(f"[ERROR] 创建隔离运行目录失败: {exc}", file=sys.stderr)
+        return 2
     report_dir = Path(args.report_dir).resolve() if args.report_dir else (run_dir / "report")
 
     tool_fp = inspect_repo_fingerprint(tool_repo_root)
@@ -144,16 +160,16 @@ def main(argv: list[str]) -> int:
             client_manager = NodeProtocolClientManager(
                 bridge_dir=bridge_dir,
                 deps_dir=deps_dir,
-                mc_version=args.mc_version,
+                mc_version=validated_mc_version,
             )
             client_manager.ensure_ready()
-            client_backend_label = f"minecraft-protocol (Node.js NDJSON bridge, mc={args.mc_version})"
+            client_backend_label = f"minecraft-protocol (Node.js NDJSON bridge, mc={validated_mc_version})"
             player_factory = lambda: client_manager
         except Exception as exc:
             json_path, md_path = write_infra_error_report(
                 report_dir,
                 suite_name=suite.name,
-                mc_version=args.mc_version,
+                mc_version=validated_mc_version,
                 target_repo=target_fp,
                 tool_repo=tool_fp,
                 client_backend="minecraft-protocol (init failed)",
@@ -167,7 +183,7 @@ def main(argv: list[str]) -> int:
     print(
         f"=== Carpet Ice Addition In-Game Test ===\n"
         f"Suite       : {suite.name} ({len(selected_cases)} cases)\n"
-        f"MC Version  : {args.mc_version}\n"
+        f"MC Version  : {validated_mc_version}\n"
         f"Target Repo : {target_fp.path} ({target_fp.branch}@{target_fp.head_short_sha}, dirty={target_fp.dirty})\n"
         f"Client Mode : {client_backend_label}\n"
         f"Run Dir     : {run_dir}\n",
@@ -190,10 +206,10 @@ def main(argv: list[str]) -> int:
         signal.signal(signal.SIGBREAK, _handle_signal)
 
     try:
-        print(f"[INFO] 正在通过 Gradle 导出 :{args.mc_version}:runServer 启动规格...", flush=True)
+        print(f"[INFO] 正在通过 Gradle 导出 :{validated_mc_version}:runServer 启动规格...", flush=True)
         launch_spec = export_launch_spec(
             target_repo=target_repo_root,
-            mc_version=args.mc_version,
+            mc_version=validated_mc_version,
             spec_output=spec_path,
             init_script=init_script,
         )
@@ -201,6 +217,7 @@ def main(argv: list[str]) -> int:
             launch_spec=launch_spec,
             run_dir=run_dir,
             startup_timeout=args.startup_timeout,
+            owner_token=run_owner_token,
         )
         print(
             f"[INFO] 启动隔离无头服务端 (mc_port={server.mc_port}, rcon_port={server.rcon_port})...",
@@ -209,28 +226,31 @@ def main(argv: list[str]) -> int:
         server.start()
         print("[INFO] 服务端就绪，开始顺序执行测试用例...", flush=True)
 
-        results = run_cases(server, selected_cases, player_factory=player_factory)
+        suite_run = run_cases(server, selected_cases, player_factory=player_factory)
+        results = suite_run.results
         passed = sum(1 for r in results if r.status == "PASS")
         failed = sum(1 for r in results if r.status == "FAIL")
         errored = sum(1 for r in results if r.status == "ERROR")
-        exit_code = 0 if (failed == 0 and errored == 0) else 1
+        not_run = sum(1 for r in results if r.status == "NOT_RUN")
+        exit_code = determine_exit_code(results, suite_run.infra_error)
 
         json_path, md_path = write_reports(
             report_dir,
             suite_name=suite.name,
             suite_description=suite.description,
-            mc_version=args.mc_version,
+            mc_version=validated_mc_version,
             target_repo=target_fp,
             tool_repo=tool_fp,
             results=results,
             manual_only_notes=suite.manual_only_notes,
             client_backend=client_backend_label,
             exit_code=exit_code,
+            infra_error=suite_run.infra_error,
         )
 
         print(
             f"\n=== Test Summary ===\n"
-            f"Total: {len(results)} | PASS: {passed} | FAIL: {failed} | ERROR: {errored} | EXIT: {exit_code}\n"
+            f"Total: {len(results)} | PASS: {passed} | FAIL: {failed} | ERROR: {errored} | NOT_RUN: {not_run} | EXIT: {exit_code}\n"
             f"JSON Report: {json_path}\n"
             f"MD   Report: {md_path}",
             flush=True,
@@ -241,7 +261,7 @@ def main(argv: list[str]) -> int:
         json_path, md_path = write_infra_error_report(
             report_dir,
             suite_name=suite.name,
-            mc_version=args.mc_version,
+            mc_version=validated_mc_version,
             target_repo=target_fp,
             tool_repo=tool_fp,
             client_backend=client_backend_label,
@@ -256,7 +276,7 @@ def main(argv: list[str]) -> int:
         json_path, md_path = write_infra_error_report(
             report_dir,
             suite_name=suite.name,
-            mc_version=args.mc_version,
+            mc_version=validated_mc_version,
             target_repo=target_fp,
             tool_repo=tool_fp,
             client_backend=client_backend_label,
@@ -271,7 +291,7 @@ def main(argv: list[str]) -> int:
         json_path, md_path = write_infra_error_report(
             report_dir,
             suite_name=suite.name,
-            mc_version=args.mc_version,
+            mc_version=validated_mc_version,
             target_repo=target_fp,
             tool_repo=tool_fp,
             client_backend=client_backend_label,
@@ -294,10 +314,16 @@ def main(argv: list[str]) -> int:
             except Exception:
                 pass
         if not args.keep_workdir:
-            # 清理大体积隔离服务端目录，保留报告与精简控制台日志供查阅
+            # 清理大体积隔离服务端目录（强制校验真实路径归属、链接链与本次运行所有权）
             server_dir = run_dir / "server"
-            if server_dir.exists():
-                remove_tree_with_retry(server_dir)
+            try:
+                safe_remove_owned_dir(
+                    server_dir,
+                    allowed_root=tmp_root,
+                    expected_owner_token=run_owner_token,
+                )
+            except UnsafeDeletionError as exc:
+                print(f"[WARN] 安全删除保护已拒绝清理 {server_dir}: {exc}", file=sys.stderr)
 
 
 if __name__ == "__main__":

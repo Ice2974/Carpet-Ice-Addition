@@ -141,25 +141,106 @@ def ms03_reject_invalid_options(ctx: TestContext) -> None:
     alice.assert_no_chat_since(mark_change, note="非法子选项失败后不得误激活订阅")
 
 
+_COMMAND_REJECTION_MARKERS = (
+    "command.unknown.command",
+    "command.context.here",
+    "Unknown or incomplete command",
+    "Unknown command",
+    "You do not have permission",
+    "permissions.requires",
+    "未知或不完整的命令",
+)
+
+
+def _assert_command_rejected(msgs, *, cmd_label: str, forbidden_output: str = "Machine Status List") -> None:
+    """断言玩家命令收到了明确的权限/不可用拒绝反馈（严禁将空响应视为拒绝成功）。"""
+    if not msgs:
+        raise TestAssertionError(
+            f"执行 {cmd_label} 后未收到任何服务端反馈（不得将空响应视为权限拒绝成功）",
+            channel="player_chat",
+            details={"command": cmd_label, "messages": []},
+        )
+    joined = "\n".join(m.plain for m in msgs)
+    assert_not_contains(
+        joined,
+        forbidden_output,
+        channel="player_chat",
+        note=f"被拒绝的命令 {cmd_label} 不得返回正常结果",
+    )
+    if not any(marker in joined for marker in _COMMAND_REJECTION_MARKERS):
+        raise TestAssertionError(
+            f"执行 {cmd_label} 收到的反馈不包含明确的命令拒绝标识: actual={joined!r}",
+            channel="player_chat",
+            details={"command": cmd_label, "messages": [m.plain for m in msgs]},
+        )
+
+
+def _assert_carpet_rule_value(ctx: TestContext, rule: str, expected_value: str) -> None:
+    """查询 Carpet 规则当前值，确认修改已实际生效。"""
+    outcome = ctx.rcon_expect_success(f"carpet {rule}")
+    assert_contains(
+        outcome.feedback,
+        f"current value: {expected_value}",
+        channel="feedback",
+        note=f"Carpet 规则 {rule} 当前值应为 {expected_value}",
+    )
+
+
 @SUITE.case("MS-04", title="权限独立性：commandMachineStatus=false 时非 OP 玩家仍可用 /log machineStatus", tags=("core", "permissions"), requires_client=True)
 def ms04_permission_independence(ctx: TestContext) -> None:
     pos = ctx.alloc_pos()
     _register_machine(ctx, "m04_farm", pos, LEVER_OFF)
-    ctx.set_carpet_rule("commandMachineStatus", "false", restore_value="ops")
     ctx.set_carpet_rule("commandLog", "true", restore_value="true")
+    _assert_carpet_rule_value(ctx, "commandLog", "true")
     ctx.set_carpet_rule("language", "en_us", restore_value="none")
 
     # 真实非 OP 无头玩家，真正走 ServerPlayer 权限等级 0
     viewer = ctx.connect_player("ViewerNoOp", op=False)
 
-    # 非 OP 玩家尝试 /machineStatus list 必须被拒绝（不得返回 Machine Status List）
-    mark_deny = viewer.mark()
+    # 1. 验证真实非 OP 权限：commandMachineStatus=ops 时，非 OP 必须收到明确拒绝反馈
+    ctx.set_carpet_rule("commandMachineStatus", "ops", restore_value="ops")
+    _assert_carpet_rule_value(ctx, "commandMachineStatus", "ops")
+    mark_ops_deny = viewer.mark()
     viewer.send_command("machineStatus list")
     ctx.sync_player(viewer, extra_ticks=2)
-    deny_joined = "\n".join(m.plain for m in viewer.messages_since(mark_deny))
-    assert_not_contains(deny_joined, "Machine Status List", channel="player_chat", note="commandMachineStatus=false 时非 OP 不得执行 /machineStatus")
+    _assert_command_rejected(
+        viewer.messages_since(mark_ops_deny),
+        cmd_label="machineStatus list (commandMachineStatus=ops, non-op)",
+    )
 
-    # 但非 OP 玩家仍可订阅 /log machineStatus 并收到通知
+    # 2. 正向对照：commandMachineStatus=true 时，同一非 OP 玩家必须成功看到机器列表
+    ctx.set_carpet_rule("commandMachineStatus", "true", restore_value="ops")
+    _assert_carpet_rule_value(ctx, "commandMachineStatus", "true")
+    mark_allow = viewer.mark()
+    viewer.send_command("machineStatus list")
+    ctx.sync_player(viewer, extra_ticks=2)
+    allow_msgs = viewer.messages_since(mark_allow)
+    allow_joined = "\n".join(m.plain for m in allow_msgs)
+    assert_contains(
+        allow_joined,
+        "Machine Status List",
+        channel="player_chat",
+        note="commandMachineStatus=true 时非 OP 正向对照必须返回列表标题",
+    )
+    assert_contains(
+        allow_joined,
+        "m04_farm",
+        channel="player_chat",
+        note="commandMachineStatus=true 时非 OP 正向对照必须包含已注册机器",
+    )
+
+    # 3. 禁止态校验：commandMachineStatus=false 时，非 OP 必须再次收到明确拒绝反馈（不得为空响应）
+    ctx.set_carpet_rule("commandMachineStatus", "false", restore_value="ops")
+    _assert_carpet_rule_value(ctx, "commandMachineStatus", "false")
+    mark_false_deny = viewer.mark()
+    viewer.send_command("machineStatus list")
+    ctx.sync_player(viewer, extra_ticks=2)
+    _assert_command_rejected(
+        viewer.messages_since(mark_false_deny),
+        cmd_label="machineStatus list (commandMachineStatus=false, non-op)",
+    )
+
+    # 4. 权限独立性校验：commandMachineStatus=false 下非 OP 玩家仍可订阅 /log machineStatus 并收到通知
     _subscribe_machine_status(ctx, viewer)
     mark_evt = viewer.mark()
     ctx.set_block(pos, LEVER_ON)
@@ -205,9 +286,8 @@ def ms05_all_six_valid_transitions(ctx: TestContext) -> None:
             ["gold", "gray", "white", "gray", old_color, "gray", new_color],
             note=f"转换 {expected_text} 的协议包 7 段配色校验",
         )
-        # 跨通道核验：/machineStatus list <filter> 与事件通知一致
-        list_res = ctx.exec_result(f"machineStatus list {expected_filter}")
-        assert_equal(list_res.result, 1, channel="brigadier", note=f"list {expected_filter} 应为 1")
+        # 跨通道核验：/machineStatus list <filter> 与事件通知一致（同时校验 success==1 与 result==1）
+        ctx.rcon_expect_success(f"machineStatus list {expected_filter}", expected_result=1)
 
 
 @SUITE.case("MS-06", title="真实红石电路驱动红石灯（含 4 gt 熄灭延迟）", tags=("triggers", "redstone"), requires_client=True)
@@ -495,13 +575,13 @@ def ms13_chunk_unload_and_reload_silent(ctx: TestContext) -> None:
     alice = ctx.connect_player("Alice", op=True)
     _subscribe_machine_status(ctx, alice)
 
-    # 卸载区块：轮询直到 /machineStatus list unloaded 返回 1
+    # 卸载区块：轮询直到 /machineStatus list unloaded 返回 success==1 且 result==1
     mark_unload = alice.mark()
     ctx.forceload_remove(far_pos)
     unloaded = False
     for _ in range(30):
         ctx.wait_ticks(5)
-        if ctx.exec_result("machineStatus list unloaded").result == 1:
+        if ctx.rcon_expect_success("machineStatus list unloaded").result == 1:
             unloaded = True
             break
     assert unloaded, "撤去 forceload 后远区块未在预期时间内卸载（list unloaded 未变为 1）"
@@ -514,7 +594,7 @@ def ms13_chunk_unload_and_reload_silent(ctx: TestContext) -> None:
     reloaded = False
     for _ in range(20):
         ctx.wait_ticks(3)
-        if ctx.exec_result("machineStatus list stopped").result == 1:
+        if ctx.rcon_expect_success("machineStatus list stopped").result == 1:
             reloaded = True
             break
     assert reloaded, "重新 forceload 后远区块未恢复为 STOPPED"
@@ -576,15 +656,15 @@ def ms15_no_subscribers_and_command_regression(ctx: TestContext) -> None:
     ctx.set_block(pos, LEVER_ON)
     info_run = ctx.rcon_expect_success("machineStatus info m15_reg", expected_result=1)
     assert_contains(info_run.feedback, "Running")
-    assert_equal(ctx.exec_result("machineStatus list running").result, 1, channel="brigadier")
+    ctx.rcon_expect_success("machineStatus list running", expected_result=1)
 
     ctx.set_block(pos, "minecraft:stone")
     info_inv = ctx.rcon_expect_success("machineStatus info m15_reg", expected_result=1)
     assert_contains(info_inv.feedback, "Invalid")
-    assert_equal(ctx.exec_result("machineStatus list invalid").result, 1, channel="brigadier")
+    ctx.rcon_expect_success("machineStatus list invalid", expected_result=1)
 
     ctx.set_block(pos, LEVER_OFF)
-    assert_equal(ctx.exec_result("machineStatus list stopped").result, 1, channel="brigadier")
+    ctx.rcon_expect_success("machineStatus list stopped", expected_result=1)
     ctx.assert_no_server_errors()
 
 

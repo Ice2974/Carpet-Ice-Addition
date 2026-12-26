@@ -24,14 +24,22 @@ import secrets
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Any, Optional
 
 from .rcon import RconClient, RconError
 from .ticks import query_gametime
+
+RUN_OWNER_FILENAME = ".cia-run-owner.json"
+SERVER_OWNER_FILENAME = ".cia-server-owner.json"
+_SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_UNSAFE_PREFIX_CHARS_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
 
 _DONE_RE = re.compile(r"Done \([^)]+\)! For help, type \"help\"")
 _RCON_RUNNING_RE = re.compile(r"RCON running on ")
@@ -46,6 +54,244 @@ _FATAL_LOG_MARKERS = (
 
 class ServerLifecycleError(RuntimeError):
     """无头服务端导出、启动、就绪或重启异常。"""
+
+
+class UnsafeDeletionError(RuntimeError):
+    """递归删除前的路径边界、链接或所有权校验未通过，已拒绝删除。"""
+
+
+def load_supported_mc_versions(target_repo: Path) -> list[str]:
+    """从被测仓库 settings.json 读取受支持的 Minecraft 平台版本白名单。"""
+    settings_path = target_repo / "settings.json"
+    if not settings_path.is_file():
+        raise ValueError(f"被测仓库缺少版本注册表 settings.json: {settings_path}")
+    try:
+        data = json.loads(settings_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"无法解析被测仓库 settings.json ({settings_path}): {exc}") from exc
+
+    versions = data.get("versions") if isinstance(data, dict) else None
+    if not isinstance(versions, list) or not versions or not all(isinstance(v, str) and v.strip() for v in versions):
+        raise ValueError(f"被测仓库 settings.json 缺少有效的 versions 列表: {settings_path}")
+    return list(versions)
+
+
+def _is_safe_path_segment(value: str) -> bool:
+    """校验字符串是否为单个安全路径片段，杜绝路径穿越、分隔符或盘符注入。"""
+    if not value or value in (".", ".."):
+        return False
+    if "/" in value or "\\" in value or ":" in value or "\x00" in value:
+        return False
+    return bool(_SAFE_SEGMENT_RE.fullmatch(value))
+
+
+def validate_mc_version(target_repo: Path, mc_version: str) -> str:
+    """按被测仓库 settings.json 白名单与路径安全规则校验 --mc-version。"""
+    if not _is_safe_path_segment(mc_version):
+        raise ValueError(f"非法 --mc-version 参数（包含不安全路径字符）: {mc_version!r}")
+    supported = load_supported_mc_versions(target_repo)
+    if mc_version not in supported:
+        raise ValueError(
+            f"不支持的 --mc-version={mc_version!r}；被测仓库 settings.json 允许的版本为: {', '.join(supported)}"
+        )
+    return mc_version
+
+
+def _is_reparse_or_symlink(path: Path) -> bool:
+    """判断路径是否为符号链接、Windows junction 或其他重解析点。"""
+    try:
+        if path.is_symlink():
+            return True
+    except OSError:
+        return True
+
+    is_junction_fn = getattr(path, "is_junction", None)
+    if callable(is_junction_fn):
+        try:
+            if is_junction_fn():
+                return True
+        except OSError:
+            return True
+
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        # 无法安全读取元数据（例如权限受限或异常链接）时按保守策略视为不安全
+        return True
+
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    attrs = getattr(st, "st_file_attributes", 0)
+    if os.name == "nt" and (attrs & _FILE_ATTRIBUTE_REPARSE_POINT):
+        return True
+    return False
+
+
+def _is_strictly_within(child: Path, parent: Path) -> bool:
+    """在规范化真实路径后判断 child 是否严格位于 parent 内部（兼容 Windows 大小写与驱动器）。"""
+    child_norm = os.path.normcase(os.path.normpath(str(child)))
+    parent_norm = os.path.normcase(os.path.normpath(str(parent)))
+    if child_norm == parent_norm:
+        return False
+    try:
+        return os.path.commonpath([child_norm, parent_norm]) == parent_norm
+    except ValueError:
+        # 不同盘符等情况
+        return False
+
+
+def _assert_no_link_in_chain(target: Path, stop_at: Path) -> None:
+    """从 target 逐级检查至 stop_at，确保路径链上不存在任何符号链接或 Windows junction。
+
+    使用 os.path.samefile 匹配隔离根目录，兼容 Windows 8.3 短路径（如 PANDA_~1）与盘符大小写。
+    """
+    if _is_reparse_or_symlink(stop_at):
+        raise UnsafeDeletionError(f"隔离根目录本身为链接或重解析点，拒绝操作: {stop_at}")
+    if not stop_at.exists():
+        raise UnsafeDeletionError(f"隔离根目录不存在，无法确认删除归属: {stop_at}")
+
+    cur = Path(os.path.abspath(str(target)))
+    visited: set[str] = set()
+
+    while True:
+        cur_norm = os.path.normcase(str(cur))
+        if cur_norm in visited:
+            raise UnsafeDeletionError(f"路径回溯出现循环，无法确认归属: {target}")
+        visited.add(cur_norm)
+
+        if _is_reparse_or_symlink(cur):
+            raise UnsafeDeletionError(f"路径包含符号链接或 junction，拒绝删除: {cur}")
+
+        try:
+            if cur.exists() and os.path.samefile(cur, stop_at):
+                return
+        except OSError:
+            pass
+
+        parent = cur.parent
+        if parent == cur:
+            raise UnsafeDeletionError(f"目标路径不在允许隔离根目录内: target={target}, allowed_root={stop_at}")
+        cur = parent
+
+
+def _write_owner_marker(directory: Path, filename: str, owner_token: str, meta: dict[str, Any]) -> Path:
+    """在本次运行创建的目录内写入所有权标记，防止误删非本次运行所属目录。"""
+    marker_path = directory / filename
+    payload = {"owner_token": owner_token, "pid": os.getpid(), **meta}
+    marker_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return marker_path
+
+
+def _verify_owner_marker(directory: Path, filename: str, expected_token: str) -> None:
+    """校验目录内的所有权标记文件，无法读取或不匹配时拒绝删除。"""
+    if not expected_token:
+        raise UnsafeDeletionError("缺少本次运行所有权令牌，拒绝删除")
+    marker_path = directory / filename
+    if _is_reparse_or_symlink(marker_path):
+        raise UnsafeDeletionError(f"所有权标记文件为链接，拒绝删除: {marker_path}")
+    if not marker_path.is_file():
+        raise UnsafeDeletionError(f"目录缺少本次运行所有权标记（{filename}），拒绝删除: {directory}")
+    try:
+        data = json.loads(marker_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise UnsafeDeletionError(f"无法读取目录所有权标记 {marker_path}: {exc}") from exc
+    if not isinstance(data, dict) or data.get("owner_token") != expected_token:
+        raise UnsafeDeletionError(f"目录所有权令牌不匹配，拒绝删除: {directory}")
+
+
+def _assert_subtree_has_no_links(root_dir: Path) -> None:
+    """递归删除前扫描子树，若发现任何符号链接或 Windows junction 立即拒绝删除。"""
+    stack = [root_dir]
+    while stack:
+        current = stack.pop()
+        if _is_reparse_or_symlink(current):
+            raise UnsafeDeletionError(f"待删除子树包含符号链接或 junction，拒绝删除: {current}")
+        try:
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    entry_path = Path(entry.path)
+                    if _is_reparse_or_symlink(entry_path):
+                        raise UnsafeDeletionError(f"待删除子树包含符号链接或 junction，拒绝删除: {entry_path}")
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry_path)
+                    except OSError as exc:
+                        raise UnsafeDeletionError(f"无法安全检查子项类型，拒绝删除: {entry_path} ({exc})") from exc
+        except OSError as exc:
+            raise UnsafeDeletionError(f"无法安全遍历目录内容，拒绝删除: {current} ({exc})") from exc
+
+
+def create_isolated_run_dir(tmp_root: Path, suite_name: str, mc_version: str) -> tuple[Path, str]:
+    """使用 tempfile.mkdtemp() 在隔离根目录下原子创建本次运行独占目录并写入所有权标记。"""
+    if _is_reparse_or_symlink(tmp_root):
+        raise UnsafeDeletionError(f"隔离根目录为符号链接或 junction，拒绝创建运行目录: {tmp_root}")
+    tmp_root.mkdir(parents=True, exist_ok=True)
+    if _is_reparse_or_symlink(tmp_root):
+        raise UnsafeDeletionError(f"隔离根目录为符号链接或 junction，拒绝创建运行目录: {tmp_root}")
+
+    safe_suite = _UNSAFE_PREFIX_CHARS_RE.sub("_", suite_name).strip("._") or "suite"
+    safe_ver = _UNSAFE_PREFIX_CHARS_RE.sub("_", mc_version).strip("._") or "mc"
+    prefix = f"{time.strftime('%Y%m%d-%H%M%S')}-{safe_suite}-{safe_ver}-"
+
+    real_root = tmp_root.resolve(strict=True)
+    run_dir = Path(tempfile.mkdtemp(prefix=prefix, dir=str(real_root)))
+    owner_token = secrets.token_hex(16)
+    _write_owner_marker(
+        run_dir,
+        RUN_OWNER_FILENAME,
+        owner_token,
+        {
+            "kind": "run_dir",
+            "suite": suite_name,
+            "mc_version": mc_version,
+            "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        },
+    )
+    return run_dir, owner_token
+
+
+def safe_remove_owned_dir(
+    target: Path,
+    *,
+    allowed_root: Path,
+    expected_owner_token: str,
+    owner_filename: str = SERVER_OWNER_FILENAME,
+    parent_owner_filename: Optional[str] = RUN_OWNER_FILENAME,
+    retries: int = 8,
+    delay: float = 0.25,
+) -> bool:
+    """在执行递归删除前强制校验真实路径归属、链接链、子树链接与本次运行所有权。"""
+    if _is_reparse_or_symlink(allowed_root):
+        raise UnsafeDeletionError(f"隔离根目录本身为符号链接或 junction，拒绝删除: {allowed_root}")
+    # 若目标本身是符号链接/junction（即使指向不存在的目标），仍须显式拒绝而非静默跳过
+    if _is_reparse_or_symlink(target):
+        raise UnsafeDeletionError(f"目标路径为符号链接或 junction，拒绝删除: {target}")
+    if not target.exists():
+        return True
+
+    _assert_no_link_in_chain(target, allowed_root)
+
+    try:
+        real_root = allowed_root.resolve(strict=True)
+        real_target = target.resolve(strict=True)
+    except OSError as exc:
+        raise UnsafeDeletionError(f"无法解析真实路径，拒绝删除: {target} ({exc})") from exc
+
+    if not _is_strictly_within(real_target, real_root):
+        raise UnsafeDeletionError(
+            f"目标真实路径越出隔离根目录，拒绝删除: real_target={real_target}, real_root={real_root}"
+        )
+    if not real_target.is_dir():
+        raise UnsafeDeletionError(f"目标不是真实目录，拒绝删除: {real_target}")
+
+    _verify_owner_marker(real_target, owner_filename, expected_owner_token)
+    if parent_owner_filename is not None:
+        _verify_owner_marker(real_target.parent, parent_owner_filename, expected_owner_token)
+
+    _assert_subtree_has_no_links(real_target)
+    return remove_tree_with_retry(real_target, retries=retries, delay=delay)
 
 
 @dataclass(frozen=True)
@@ -221,6 +467,7 @@ class ManagedServer:
         run_dir: Path,
         startup_timeout: float = 90.0,
         shutdown_timeout: float = 15.0,
+        owner_token: str = "",
     ) -> None:
         self.launch_spec = launch_spec
         self.run_dir = run_dir.resolve()
@@ -228,6 +475,8 @@ class ManagedServer:
         self.console_log_path = self.run_dir / "server_console.log"
         self.startup_timeout = startup_timeout
         self.shutdown_timeout = shutdown_timeout
+        self.owner_token = owner_token
+        self.last_start_log_mark = 0
 
         self.host = "127.0.0.1"
         self.mc_port, self.rcon_port = allocate_free_ports(2, self.host)
@@ -275,8 +524,17 @@ class ManagedServer:
         return self.server_dir / "world"
 
     def prepare_server_dir(self, overwrite_properties: bool = True) -> None:
-        """在独立临时目录中准备 eula.txt 与隔离 server.properties。"""
+        """在独立临时目录中准备 eula.txt、所有权标记与隔离 server.properties。"""
+        if _is_reparse_or_symlink(self.server_dir):
+            raise ServerLifecycleError(f"隔离服务端目录为符号链接或 junction，拒绝写入: {self.server_dir}")
         self.server_dir.mkdir(parents=True, exist_ok=True)
+        if self.owner_token:
+            _write_owner_marker(
+                self.server_dir,
+                SERVER_OWNER_FILENAME,
+                self.owner_token,
+                {"kind": "server_dir", "created_at": time.strftime("%Y-%m-%d %H:%M:%S")},
+            )
         (self.server_dir / "eula.txt").write_text("eula=true\n", encoding="utf-8")
 
         props_path = self.server_dir / "server.properties"
@@ -351,6 +609,7 @@ class ManagedServer:
         self._console_fp.write(f"\n=== SERVER START ({time.strftime('%Y-%m-%d %H:%M:%S')}) ===\n")
 
         start_log_mark = self.log_mark()
+        self.last_start_log_mark = start_log_mark
         popen_kwargs: dict[str, Any] = {
             "cwd": str(self.server_dir),
             "stdin": subprocess.PIPE,
@@ -415,6 +674,12 @@ class ManagedServer:
                     try:
                         proc.wait(timeout=5.0)
                     except subprocess.TimeoutExpired:
+                        pass
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
                         pass
             self._proc = None
 

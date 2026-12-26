@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import atexit
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import hashlib
 import json
@@ -19,7 +20,12 @@ import shutil
 import subprocess
 import threading
 import time
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 from .assertions import TestAssertionError
 from .rcon import strip_formatting_codes
@@ -30,6 +36,72 @@ _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 class PlayerClientError(RuntimeError):
     """无头客户端连接、通信或桥接进程异常。"""
+
+
+_INPROCESS_LOCK_GUARD = threading.Lock()
+_INPROCESS_LOCKS: dict[str, threading.Lock] = {}
+
+
+def _get_inprocess_lock(lock_path: Path) -> threading.Lock:
+    key = os.path.normcase(os.path.abspath(str(lock_path)))
+    with _INPROCESS_LOCK_GUARD:
+        lock = _INPROCESS_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _INPROCESS_LOCKS[key] = lock
+        return lock
+
+
+@contextmanager
+def _interprocess_file_lock(lock_path: Path, timeout: float = 240.0) -> Iterator[None]:
+    """跨进程且跨线程独占文件锁，防止并发运行同时向共享 node-deps 目录执行 npm ci。"""
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    thread_lock = _get_inprocess_lock(lock_path)
+    deadline = time.monotonic() + timeout
+    if not thread_lock.acquire(timeout=timeout):
+        raise PlayerClientError(f"等待共享 node-deps 线程锁超时（{timeout:.0f}s，lock={lock_path}）")
+
+    fp = None
+    acquired = False
+    try:
+        fp = lock_path.open("a+b")
+        while True:
+            try:
+                if os.name == "nt":
+                    fp.seek(0)
+                    if os.fstat(fp.fileno()).st_size == 0:
+                        fp.write(b"\0")
+                        fp.flush()
+                    fp.seek(0)
+                    msvcrt.locking(fp.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquired = True
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise PlayerClientError(
+                        f"等待共享 node-deps 安装锁超时（{timeout:.0f}s，lock={lock_path}）；"
+                        "请检查是否存在卡死的 npm ci 进程后重试"
+                    )
+                time.sleep(0.2)
+        yield
+    finally:
+        if acquired and fp is not None:
+            try:
+                if os.name == "nt":
+                    fp.seek(0)
+                    msvcrt.locking(fp.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+        if fp is not None:
+            try:
+                fp.close()
+            except OSError:
+                pass
+        thread_lock.release()
 
 
 @dataclass(frozen=True)
@@ -312,32 +384,62 @@ class NodeProtocolClientManager:
         expected_hash = hashlib.sha256(src_pkg.read_bytes() + src_lock.read_bytes()).hexdigest()
         stamp_file = self.deps_dir / ".lock.sha256"
         pkg_marker = self.deps_dir / "node_modules" / "minecraft-protocol" / "package.json"
-        installed_hash = stamp_file.read_text(encoding="utf-8").strip() if stamp_file.is_file() else ""
 
-        if not pkg_marker.is_file() or installed_hash != expected_hash:
-            npm_bin = shutil.which("npm.cmd" if os.name == "nt" else "npm") or shutil.which("npm")
-            if not npm_bin:
-                raise PlayerClientError("未检测到 npm，无法安装 minecraft-protocol 到临时依赖目录")
-            self.deps_dir.mkdir(parents=True, exist_ok=True)
-            # 复制锁定清单至 .tmp/ingame-test/node-deps/ 并使用 npm ci 严格复现安装，零污染仓库目录
-            shutil.copyfile(src_pkg, self.deps_dir / "package.json")
-            shutil.copyfile(src_lock, self.deps_dir / "package-lock.json")
-            print(f"[INFO] 按 package-lock.json 安装 minecraft-protocol 至隔离目录: {self.deps_dir} ...", flush=True)
-            proc = subprocess.run(
-                [npm_bin, "ci", "--no-audit", "--no-fund", "--omit=dev"],
-                cwd=str(self.deps_dir),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=180,
-            )
-            if proc.returncode != 0 or not pkg_marker.is_file():
-                tail = "\n".join((proc.stdout + "\n" + proc.stderr).splitlines()[-30:])
-                raise PlayerClientError(f"npm ci 安装 minecraft-protocol 失败（exit={proc.returncode}）:\n{tail}")
-            stamp_file.write_text(expected_hash + "\n", encoding="utf-8")
+        def _is_deps_ready() -> bool:
+            if not pkg_marker.is_file() or not stamp_file.is_file():
+                return False
+            try:
+                return stamp_file.read_text(encoding="utf-8").strip() == expected_hash
+            except OSError:
+                return False
+
+        if not _is_deps_ready():
+            lock_path = self.deps_dir.parent / f".{self.deps_dir.name}.install.lock"
+            with _interprocess_file_lock(lock_path):
+                # 双重检查：若并发进程刚完成安装，则直接复用不再重复执行 npm ci
+                if not _is_deps_ready():
+                    self._install_locked_deps(src_pkg, src_lock, pkg_marker, stamp_file, expected_hash)
 
         self._ensure_bridge_running(node_bin)
+
+    def _install_locked_deps(
+        self,
+        src_pkg: Path,
+        src_lock: Path,
+        pkg_marker: Path,
+        stamp_file: Path,
+        expected_hash: str,
+    ) -> None:
+        """在持有跨进程锁的前提下按 package-lock.json 安装依赖并原子写入校验标记。"""
+        npm_bin = shutil.which("npm.cmd" if os.name == "nt" else "npm") or shutil.which("npm")
+        if not npm_bin:
+            raise PlayerClientError("未检测到 npm，无法安装 minecraft-protocol 到临时依赖目录")
+        self.deps_dir.mkdir(parents=True, exist_ok=True)
+        # 清理旧标记，避免半安装状态被并发进程误判为就绪
+        if stamp_file.exists():
+            try:
+                stamp_file.unlink()
+            except OSError:
+                pass
+        # 复制锁定清单至 .tmp/ingame-test/node-deps/ 并使用 npm ci 严格复现安装，零污染仓库目录
+        shutil.copyfile(src_pkg, self.deps_dir / "package.json")
+        shutil.copyfile(src_lock, self.deps_dir / "package-lock.json")
+        print(f"[INFO] 按 package-lock.json 安装 minecraft-protocol 至隔离目录: {self.deps_dir} ...", flush=True)
+        proc = subprocess.run(
+            [npm_bin, "ci", "--no-audit", "--no-fund", "--omit=dev"],
+            cwd=str(self.deps_dir),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+        )
+        if proc.returncode != 0 or not pkg_marker.is_file():
+            tail = "\n".join((proc.stdout + "\n" + proc.stderr).splitlines()[-30:])
+            raise PlayerClientError(f"npm ci 安装 minecraft-protocol 失败（exit={proc.returncode}）:\n{tail}")
+        tmp_stamp = self.deps_dir / f".lock.sha256.{os.getpid()}.tmp"
+        tmp_stamp.write_text(expected_hash + "\n", encoding="utf-8")
+        os.replace(tmp_stamp, stamp_file)
 
     def _ensure_bridge_running(self, node_bin: str) -> None:
         if self._proc is not None and self._proc.poll() is None:

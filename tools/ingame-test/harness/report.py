@@ -51,8 +51,9 @@ def write_reports(
     manual_only_notes: list[str],
     client_backend: str,
     exit_code: int,
+    infra_error: Optional[dict[str, Any]] = None,
 ) -> tuple[Path, Path]:
-    """写入正常测试执行的 report.json 与 report.md 并返回两者路径。"""
+    """写入测试执行的 report.json 与 report.md 并返回两者路径。"""
     report_dir.mkdir(parents=True, exist_ok=True)
     positive_results = [r for r in results if not r.expect_failure]
     negative_results = [r for r in results if r.expect_failure]
@@ -61,10 +62,19 @@ def write_reports(
     passed = sum(1 for r in results if r.status == "PASS")
     failed = sum(1 for r in results if r.status == "FAIL")
     errored = sum(1 for r in results if r.status == "ERROR")
+    not_run = sum(1 for r in results if r.status == "NOT_RUN")
+    executed = total - not_run
+
+    if exit_code == 0 and failed == 0 and errored == 0 and not_run == 0 and infra_error is None:
+        overall_status = "PASSED"
+    elif exit_code in (2, 130) or infra_error is not None:
+        overall_status = "INFRA_ERROR"
+    else:
+        overall_status = "FAILED"
 
     payload: dict[str, Any] = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "status": "PASSED" if (failed == 0 and errored == 0 and exit_code == 0) else "FAILED",
+        "status": overall_status,
         "exit_code": exit_code,
         "suite": suite_name,
         "description": suite_description,
@@ -74,6 +84,8 @@ def write_reports(
         "tool_repo": asdict(tool_repo),
         "summary": {
             "total": total,
+            "executed": executed,
+            "not_run": not_run,
             "passed": passed,
             "failed": failed,
             "errored": errored,
@@ -81,8 +93,9 @@ def write_reports(
             "positive_passed": sum(1 for r in positive_results if r.status == "PASS"),
             "negative_total": len(negative_results),
             "negative_caught": sum(1 for r in negative_results if r.outcome_kind == "expected_failure_caught"),
-            "negative_failed": sum(1 for r in negative_results if r.status != "PASS"),
+            "negative_failed": sum(1 for r in negative_results if r.status not in ("PASS", "NOT_RUN")),
         },
+        "infra_error": infra_error,
         "verification_scope_boundary": {
             "automated_scope": (
                 "服务端游戏逻辑、Brigadier 返回值、世界方块与磁盘持久化状态、服务端日志，"
@@ -105,7 +118,7 @@ def write_reports(
         f"- **无头客户端后端**：`{client_backend}`",
         *_format_repo_md_lines("被测仓库（Target Repo）", target_repo),
         f"- **工具仓库（Tool Repo）**：`{tool_repo.path}`（分支 `{tool_repo.branch}` @ `{tool_repo.head_short_sha}`）",
-        f"- **执行汇总**：总计 **{total}**｜通过 **{passed}**｜失败 **{failed}**｜异常 **{errored}**"
+        f"- **执行汇总**：总计 **{total}**｜已执行 **{executed}**｜未执行 **{not_run}**｜通过 **{passed}**｜失败 **{failed}**｜异常 **{errored}**"
         f"（正向 {payload['summary']['positive_passed']}/{payload['summary']['positive_total']}，"
         f"受控反向如期检出 {payload['summary']['negative_caught']}/{payload['summary']['negative_total']}）",
         "",
@@ -136,7 +149,24 @@ def write_reports(
             note = r.message.replace("|", "\\|").replace("\n", " ") if r.message else "—"
             md_lines.append(f"| `{r.case_id}` | {r.title} | **{label}** | {r.duration_sec:.2f} | {note} |")
 
-    failed_items = [r for r in results if r.status != "PASS"]
+    if infra_error is not None:
+        md_lines.extend(
+            [
+                "",
+                "## 基础设施异常详情",
+                "",
+                f"- **阶段**：`{infra_error.get('stage', '')}`",
+                f"- **通道**：`{infra_error.get('channel', '')}`",
+                f"- **原因**：{infra_error.get('message', '')}",
+            ]
+        )
+        if infra_error.get("server_exit_code") is not None:
+            md_lines.append(f"- **服务端退出码**：`{infra_error.get('server_exit_code')}`")
+        infra_logs = infra_error.get("recent_server_logs") or []
+        if infra_logs:
+            md_lines.extend(["- **服务端日志尾部**：", "  ```text", *(f"  {line}" for line in infra_logs[-20:]), "  ```"])
+
+    failed_items = [r for r in results if r.status in ("FAIL", "ERROR")]
     if failed_items:
         md_lines.extend(["", "## 3. 失败与异常用例定位详情", ""])
         for r in failed_items:
@@ -155,6 +185,12 @@ def write_reports(
                 md_lines.extend(f"  {line}" for line in r.recent_server_logs[-15:])
                 md_lines.append("  ```")
             md_lines.append("")
+
+    not_run_items = [r for r in results if r.status == "NOT_RUN"]
+    if not_run_items:
+        md_lines.extend(["", "## 4. 未执行用例清单（NOT_RUN）", ""])
+        for r in not_run_items:
+            md_lines.append(f"- `{r.case_id}` {r.title}：{r.message}")
 
     md_lines.extend(
         [
