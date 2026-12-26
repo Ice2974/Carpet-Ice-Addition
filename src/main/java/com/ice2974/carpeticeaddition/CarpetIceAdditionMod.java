@@ -19,6 +19,7 @@ import com.ice2974.carpeticeaddition.command.KillItemCommand;
 import com.ice2974.carpeticeaddition.command.KillItemConfigManager;
 import com.ice2974.carpeticeaddition.command.MachineStatusCommand;
 import com.ice2974.carpeticeaddition.command.MachineStatusConfigManager;
+import com.ice2974.carpeticeaddition.command.MachineStatusLogger;
 import com.ice2974.carpeticeaddition.command.NetherPortalCreationControllerCommand;
 import com.ice2974.carpeticeaddition.command.NetherPortalCreationControllerConfigManager;
 import com.ice2974.carpeticeaddition.command.WeakloadCommand;
@@ -121,7 +122,11 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         FluidTickDelayCache.refreshCachedValues();
     }
 
-    @Override public void registerLoggers() { VillagerEventsLogger.register(); }
+    @Override
+    public void registerLoggers() {
+        VillagerEventsLogger.register();
+        MachineStatusLogger.register();
+    }
 
 //#if MC<260000
     @Override
@@ -201,6 +206,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         // 静态 pending map 不能跨 server 生命周期持有 ServerLevel 强引用。
         DelayedJukeboxStartEventManager.clearAll();
         VillagerEventsRuntime.onServerClosed(server);
+        MachineStatusLogger.onServerClosed();
         KillItemConfigManager.shutdown();
         MachineStatusConfigManager.shutdown();
         NetherPortalCreationControllerConfigManager.shutdown();

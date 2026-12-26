@@ -88,6 +88,7 @@
 ### 行为说明
 
 - 机器配置读取失败时暂用空记录，并拒绝后续记录修改，以免覆盖原有数据；修复配置文件后需重启服务器或重新进入该存档。
+- 如需在聊天栏实时接收已登记机器的状态变化通知，可订阅 `/log machineStatus`，详见 [记录器文档](loggers.md#machinestatus)。
 
 ## /netherPortalCreationController
 
