@@ -63,15 +63,12 @@ def wait_ticks(
 
 @contextmanager
 def frozen_ticks(rcon: RconClient) -> Iterator[None]:
-    """在上下文期间冻结游戏刻，退出时无论是否异常都保证恢复解冻。"""
+    """在上下文期间冻结游戏刻，退出时始终尝试解冻并向运行器传递异常。"""
     rcon.command("tick freeze")
     try:
         yield
     finally:
-        try:
-            rcon.command("tick unfreeze")
-        except Exception:
-            pass
+        rcon.command("tick unfreeze")
 
 
 def step_ticks(

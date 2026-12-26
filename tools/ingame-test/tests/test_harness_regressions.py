@@ -1013,6 +1013,36 @@ class TestP2RconExceptionTaxonomyAndClassification(unittest.TestCase):
         self.assertEqual([r.status for r in run.results], ["ERROR", "PASS"])
         self.assertEqual(determine_exit_code(run.results, run.infra_error), 1)
 
+    def test_first_unfreeze_failure_aborts_suite_even_if_retry_would_succeed(self) -> None:
+        healthy = self._make_healthy_handler()
+        for exc_cls, channel in (
+            (RconProtocolError, "rcon_protocol_error"),
+            (RconTransportError, "rcon_transport_error"),
+        ):
+            with self.subTest(channel=channel):
+                frozen = False
+
+                def _handler(cmd: str, wrapped: bool):
+                    nonlocal frozen
+                    if cmd == "tick freeze":
+                        frozen = True
+                    elif cmd == "tick unfreeze" and frozen:
+                        frozen = False
+                        raise exc_cls("首次解冻响应异常")
+                    return healthy(cmd, wrapped)
+
+                def _freeze(ctx: TestContext) -> None:
+                    with ctx.frozen_ticks():
+                        pass
+
+                run = run_cases(_FakeServer(_FakeRcon(_handler)), [
+                    CaseSpec("THAW-01", "解冻时发生通信故障", _freeze),
+                    CaseSpec("THAW-02", "不应继续运行", lambda _ctx: None),
+                ])
+                self.assertEqual([r.status for r in run.results], ["ERROR", "NOT_RUN"])
+                self.assertEqual(run.results[0].failure_channel, channel)
+                self.assertEqual(determine_exit_code(run.results, run.infra_error), 2)
+
     def test_alive_server_rcon_transport_and_protocol_errors_not_mislabeled_server_exited(self) -> None:
         for exc_cls, expected_channel in (
             (RconTransportError, "rcon_transport_error"),
