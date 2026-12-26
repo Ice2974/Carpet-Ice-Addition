@@ -2,7 +2,7 @@
 
 package com.ice2974.carpeticeaddition.mixins;
 
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionHighVersionSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -36,7 +36,7 @@ public abstract class ZombieMobsSpawnWithoutSpearsMixin {
             SpawnGroupData entityData,
             CallbackInfoReturnable<SpawnGroupData> cir
     ) {
-        if (!CarpetIceAdditionHighVersionSettings.mobsSpawnWithoutSpears
+        if (!CarpetIceAdditionSettings.mobsSpawnWithoutSpears
                 || !carpetIceAddition$isNaturalSpawn(spawnReason)) {
             return;
         }

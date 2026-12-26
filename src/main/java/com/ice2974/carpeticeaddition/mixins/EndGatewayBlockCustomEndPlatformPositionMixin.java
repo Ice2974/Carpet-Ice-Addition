@@ -2,7 +2,7 @@ package com.ice2974.carpeticeaddition.mixins;
 
 import com.ice2974.carpeticeaddition.rules.CustomEndPlatformPositionHelper;
 import com.ice2974.carpeticeaddition.rules.CustomEndPlatformPositionHelper.IntPosition;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionEndPlatformSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -51,7 +51,7 @@ public abstract class EndGatewayBlockCustomEndPlatformPositionMixin {
                 return;
             }
 
-            Optional<IntPosition> configuredPosition = CustomEndPlatformPositionHelper.parse(CarpetIceAdditionEndPlatformSettings.customEndPlatformPosition);
+            Optional<IntPosition> configuredPosition = CustomEndPlatformPositionHelper.parse(CarpetIceAdditionSettings.customEndPlatformPosition);
             if (configuredPosition.isEmpty()) {
                 return;
             }

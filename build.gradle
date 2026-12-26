@@ -38,7 +38,7 @@ preprocess {
     def v26_1_2  = createNode('26.1.2', 26_01_02, '')
     def v26_2    = createNode('26.2', 26_02_00, '')
     def v26_3    = createNode('26.3', 26_03_00, '')
-    def v26_4    = createNode('26.4', 26_04_00, '')
+    def v26_4_1  = createNode('26.4.1', 26_04_01, '')
 
     v1_21_3.link(v1_21_1, file('versions/mapping-1.21.3-1.21.1.txt'))
     v1_21_4.link(v1_21_3, file('versions/mapping-1.21.4-1.21.3.txt'))
@@ -51,7 +51,7 @@ preprocess {
     v1_21_11.link(v26_1_2, file('versions/mapping-1.21.11-26.1.2.txt'))
     v26_2.link(v26_1_2, file('versions/mapping-26.2-26.1.2.txt'))
     v26_3.link(v26_2, file('versions/mapping-26.3-26.2.txt'))
-    v26_4.link(v26_3, file('versions/mapping-26.4-26.3.txt'))
+    v26_4_1.link(v26_3, file('versions/mapping-26.4.1-26.3.txt'))
 }
 
 allprojects {
@@ -89,7 +89,7 @@ ext.mainProjectName = mainProjectNameRaw
 
 // 内置配方资源包在 jar 内的根路径（jar 校验任务与碰撞不变式共享，单一来源，不维护第二份字面量）
 def craftableCoralPackRoot = 'resourcepacks/craftable_coral_blocks/'
-def calciteStonecuttingPackRoot = 'resourcepacks/calcite_stonecutting/'
+def calciteFromDripstoneBlockPackRoot = 'resourcepacks/calcite_stonecutting/'
 
 def craftableCoralRecipePaths = [
         'coral_block_from_tube_coral_fan',
@@ -104,7 +104,7 @@ def craftableCoralRecipePaths = [
         'coral_block_from_dead_horn_coral_fan'
 ]
 
-def calciteStonecuttingRecipePaths = [
+def calciteFromDripstoneBlockRecipePaths = [
         'calcite_from_dripstone_block_stonecutting'
 ]
 
@@ -134,9 +134,9 @@ def recipePackSpecs = [
                 }
         ],
         [
-                taskName   : 'verifyCalciteStonecuttingRecipeJars',
-                packRoot   : calciteStonecuttingPackRoot,
-                recipePaths: calciteStonecuttingRecipePaths,
+                taskName   : 'verifyCalciteFromDripstoneBlockJars',
+                packRoot   : calciteFromDripstoneBlockPackRoot,
+                recipePaths: calciteFromDripstoneBlockRecipePaths,
                 legacyPrefix: 'calcite_',
                 schemaCheck: { Map recipeJson, boolean legacySchema, String recipePath ->
                     assert recipeJson.type == 'minecraft:stonecutting':
@@ -162,7 +162,6 @@ def recipePackSpecs = [
                 legacyPrefix: 'ice_from_icicles',
                 minMc      : 26_04_00,
                 classPaths : [
-                        'com/ice2974/carpeticeaddition/settings/CraftableIceSettings.class',
                         'com/ice2974/carpeticeaddition/rules/CraftableIceRecipePack.class',
                         'com/ice2974/carpeticeaddition/rules/CraftableIceRecipePack$ConflictValidator.class'
                 ],
@@ -181,7 +180,6 @@ def recipePackSpecs = [
                 legacyPrefix: 'snow_brick_',
                 minMc      : 26_04_00,
                 classPaths : [
-                        'com/ice2974/carpeticeaddition/settings/StonecuttableSnowBricksSettings.class',
                         'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack.class',
                         'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack$Output.class',
                         'com/ice2974/carpeticeaddition/rules/StonecuttableSnowBricksRecipePack$ConflictValidator.class'
@@ -209,7 +207,7 @@ ext.expectedRootResourceCollisions =
             [(version): new LinkedHashSet<String>()]
         } + [('1.21.1'): new LinkedHashSet<String>(
                 recipePackRelativePaths(craftableCoralPackRoot, craftableCoralRecipePaths)
-                        + recipePackRelativePaths(calciteStonecuttingPackRoot, calciteStonecuttingRecipePaths))]
+                        + recipePackRelativePaths(calciteFromDripstoneBlockPackRoot, calciteFromDripstoneBlockRecipePaths))]
 
 def verifyRecipePackJar = { Map spec, String projectPath ->
     def platform = project(projectPath)
@@ -277,7 +275,7 @@ recipePackSpecs.each { spec ->
     }
 }
 def verifyCraftableCoralBlocksJars = recipePackVerifyTasks['verifyCraftableCoralBlocksJars']
-def verifyCalciteStonecuttingRecipeJars = recipePackVerifyTasks['verifyCalciteStonecuttingRecipeJars']
+def verifyCalciteFromDripstoneBlockJars = recipePackVerifyTasks['verifyCalciteFromDripstoneBlockJars']
 
 def verifyFabricModJson = tasks.register('verifyFabricModJson') {
     doLast {

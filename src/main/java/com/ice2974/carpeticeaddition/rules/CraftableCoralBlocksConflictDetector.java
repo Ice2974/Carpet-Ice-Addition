@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import com.ice2974.carpeticeaddition.translation.TranslationFormatUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -40,7 +40,7 @@ public final class CraftableCoralBlocksConflictDetector {
     public static void recomputeAndNotify(MinecraftServer server) {
         RecipeConflictLock.Transition transition = CraftableCoralBlocksState.LOCK.apply(
                 detectConflict(server) ? RecipeConflictLock.Detection.CONFLICT : RecipeConflictLock.Detection.NO_CONFLICT,
-                () -> CraftableCoralBlocksSettings.craftableCoralBlocks, value -> CraftableCoralBlocksSettings.craftableCoralBlocks = value);
+                () -> CarpetIceAdditionSettings.craftableCoralBlocks, value -> CarpetIceAdditionSettings.craftableCoralBlocks = value);
         if (transition == RecipeConflictLock.Transition.LOCKED) {
             broadcast(server, "carpet.rule.craftableCoralBlocks.conflict.locked");
         } else if (transition == RecipeConflictLock.Transition.UNLOCKED) {

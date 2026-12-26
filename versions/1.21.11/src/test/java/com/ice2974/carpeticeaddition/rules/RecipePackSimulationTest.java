@@ -31,7 +31,7 @@ class RecipePackSimulationTest {
         final LinkedHashSet<String> selected = new LinkedHashSet<>(List.of("vanilla"));
         final List<RecipePackReconciler.PackDesire> desires = new ArrayList<>(List.of(
                 new RecipePackReconciler.PackDesire(CORAL, "craftableCoralBlocks", false),
-                new RecipePackReconciler.PackDesire(CALCITE, "calciteStonecuttingRecipe", false)));
+                new RecipePackReconciler.PackDesire(CALCITE, "calciteFromDripstoneBlock", false)));
 
         final Deque<Boolean> pendingEnds = new ArrayDeque<>();
         final List<String> eventLog = new ArrayList<>();

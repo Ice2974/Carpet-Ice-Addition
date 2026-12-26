@@ -8,16 +8,10 @@ import com.ice2974.carpeticeaddition.rules.BotTabListNameHelper;
 import com.ice2974.carpeticeaddition.rules.DelayedJukeboxStartEventManager;
 import com.ice2974.carpeticeaddition.rules.DrownedOceanRuinSpawns;
 import com.ice2974.carpeticeaddition.rules.EnhancedTridentRearmEpoch;
+import com.ice2974.carpeticeaddition.rules.FluidTickDelayCache;
 import com.ice2974.carpeticeaddition.rules.RecipeDatapackRegistry;
 import com.ice2974.carpeticeaddition.rules.VillagerTradingOptimizationRuleHelper;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionEndPlatformSettings;
-//#if MC>=12111
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionHighVersionSettings;
-//#elseif MC<12103
-//$$import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionLowVersionSettings;
-//#endif
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionFluidSettings;
 import com.ice2974.carpeticeaddition.translation.CarpetIceAdditionTranslations;
 import com.ice2974.carpeticeaddition.villagerevents.VillagerEventsLogger;
 import com.ice2974.carpeticeaddition.villagerevents.VillagerEventsRuntime;
@@ -25,6 +19,9 @@ import com.ice2974.carpeticeaddition.command.KillItemCommand;
 import com.ice2974.carpeticeaddition.command.KillItemConfigManager;
 import com.ice2974.carpeticeaddition.command.MachineStatusCommand;
 import com.ice2974.carpeticeaddition.command.MachineStatusConfigManager;
+import com.ice2974.carpeticeaddition.command.MachineStatusLogger;
+import com.ice2974.carpeticeaddition.command.NetherPortalCreationControllerCommand;
+import com.ice2974.carpeticeaddition.command.NetherPortalCreationControllerConfigManager;
 import com.ice2974.carpeticeaddition.command.WeakloadCommand;
 import com.ice2974.carpeticeaddition.command.WeakloadManager;
 import net.fabricmc.api.ModInitializer;
@@ -62,14 +59,6 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
     @Override
     public void onGameStarted() {
         CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionSettings.class);
-        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionEndPlatformSettings.class);
-//#if MC>=12111
-        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionHighVersionSettings.class);
-//#elseif MC<12103
-//$$        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionLowVersionSettings.class);
-//#endif
-        RecipeDatapackRegistry.parseSettings();
-        CarpetServer.settingsManager.parseSettingsClass(CarpetIceAdditionFluidSettings.class);
         try {
             DrownedOceanRuinSpawns.register();
         } catch (LinkageError | RuntimeException error) {
@@ -78,6 +67,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         CarpetServer.settingsManager.registerRuleObserver((source, rule, userInput) -> {
             String ruleName = rule.name();
             if ("commandKillItem".equals(ruleName) || "commandMachineStatus".equals(ruleName)
+                    || "commandNetherPortalCreationController".equals(ruleName)
                     || "commandWeakload".equals(ruleName)) {
                 MinecraftServer server = source != null ? source.getServer() : CarpetServer.minecraft_server;
                 if (server != null) {
@@ -90,7 +80,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
                 return;
             }
             if ("waterFluidTickDelay".equals(ruleName) || "lavaFluidTickDelay".equals(ruleName)) {
-                CarpetIceAdditionFluidSettings.refreshCachedValues();
+                FluidTickDelayCache.refreshCachedValues();
                 return;
             }
             if ("recordWorldEventFix".equals(ruleName)) {
@@ -129,10 +119,14 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
             }
         });
 
-        CarpetIceAdditionFluidSettings.refreshCachedValues();
+        FluidTickDelayCache.refreshCachedValues();
     }
 
-    @Override public void registerLoggers() { VillagerEventsLogger.register(); }
+    @Override
+    public void registerLoggers() {
+        VillagerEventsLogger.register();
+        MachineStatusLogger.register();
+    }
 
 //#if MC<260000
     @Override
@@ -168,6 +162,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext commandBuildContext) {
         KillItemCommand.register(dispatcher);
         MachineStatusCommand.register(dispatcher);
+        NetherPortalCreationControllerCommand.register(dispatcher);
         WeakloadCommand.register(dispatcher);
     }
 
@@ -177,6 +172,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         BetterTridentDespawnEpoch.startServerSession();
         KillItemConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         MachineStatusConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
+        NetherPortalCreationControllerConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         WeakloadManager.initialize(server.getWorldPath(LevelResource.ROOT));
         VillagerEventsRuntime.onServerLoaded(server);
         DeltaruneEasterEggs.onServerLoaded();
@@ -195,7 +191,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
             reportFeatureCompatibilityIssue("recipeDatapacks", throwable);
         }
 
-        CarpetIceAdditionFluidSettings.refreshCachedValues();
+        FluidTickDelayCache.refreshCachedValues();
         VillagerTradingOptimizationRuleHelper.rebuildMismatchedVillagers(server);
         try {
             // 世界加载完成后恢复各维度弱加载票据；维度不存在时跳过，JSON 记录原样保留
@@ -210,8 +206,10 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         // 静态 pending map 不能跨 server 生命周期持有 ServerLevel 强引用。
         DelayedJukeboxStartEventManager.clearAll();
         VillagerEventsRuntime.onServerClosed(server);
+        MachineStatusLogger.onServerClosed();
         KillItemConfigManager.shutdown();
         MachineStatusConfigManager.shutdown();
+        NetherPortalCreationControllerConfigManager.shutdown();
         WeakloadManager.shutdown();
         DeltaruneEasterEggs.onServerClosed();
         try {

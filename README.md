@@ -16,10 +16,7 @@
 | 游戏版本 | 开发状态 | 最后支持版本 |
 | --- | --- | --- |
 | 1.21.x | 维护中 |   |
-| 26.1.x | 维护中 |   |
-| 26.2 | 维护中 |   |
-| 26.3 | 维护中 |   |
-| 26.4 | 维护中 |   |
+| 26.x | 维护中 |   |
 
 ## 下载
 - [Github](https://github.com/Ice2974/Carpet-Ice-Addition/releases)
@@ -41,7 +38,6 @@
 - **Carpet-TCTC-Addition**（LGPL-3.0）：`botTabListNamePrefix`、`botTabListNameSuffix`、`disableIllegalTextCharacterCheck`
 - **DoormatCarpetExtension**（LGPL-3.0）：`disablePlayerAttackingTamedMobs`
 - **carpet-redcraft-addons**（AGPL-3.0）：`itemFrameInvisible`、`itemFrameFixed`
-- **Carpet Sky Additions**（MIT）：`renewableRawIron`
 
 构建架构参考与构建期工具致谢：Fallen-Breath/fabric-mod-template、Carpet TIS Addition、Carpet AMS Addition、liuyuexiaoyu1/preprocessor（派生自 Fallen-Breath/preprocessor）。
 

@@ -1,12 +1,5 @@
 package com.ice2974.carpeticeaddition.rules;
 
-import carpet.CarpetServer;
-import com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings;
-import com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings;
-//#if MC>=260400
-//$$ import com.ice2974.carpeticeaddition.settings.CraftableIceSettings;
-//$$ import com.ice2974.carpeticeaddition.settings.StonecuttableSnowBricksSettings;
-//#endif
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +16,7 @@ public final class RecipeDatapackRegistry {
     public static final Identifier CRAFTABLE_CORAL_BLOCKS_PACK =
             Identifier.tryParse("carpet-ice-addition:craftable_coral_blocks");
 
-    /** {@code calciteStonecuttingRecipe} 的内置数据包 id。 */
+    /** {@code calciteFromDripstoneBlock} 的内置数据包 id。 */
     public static final Identifier CALCITE_STONECUTTING_PACK =
             Identifier.tryParse("carpet-ice-addition:calcite_stonecutting");
 
@@ -33,22 +26,12 @@ public final class RecipeDatapackRegistry {
     /** 注册全部受管内置数据包并挂载唯一的 reload 监听器（在 {@code onInitialize} 中调用）。 */
     public static void initialize() {
         RecipePackCoordinator.register(coralPack(), CraftableCoralBlocksRecipes.CONFLICT);
-        RecipePackCoordinator.register(calcitePack(), CalciteStonecuttingRecipeData.CONFLICT);
+        RecipePackCoordinator.register(calcitePack(), CalciteFromDripstoneBlockData.CONFLICT);
         //#if MC>=260400
         //$$ CraftableIceRecipePack.register();
         //$$ StonecuttableSnowBricksRecipePack.register();
         //#endif
         RecipePackCoordinator.initialize();
-    }
-
-    /** 解析全部规则定义类（在 {@code onGameStarted} 中调用）。 */
-    public static void parseSettings() {
-        CarpetServer.settingsManager.parseSettingsClass(CraftableCoralBlocksSettings.class);
-        CarpetServer.settingsManager.parseSettingsClass(CalciteStonecuttingRecipeSettings.class);
-        //#if MC>=260400
-        //$$ CarpetServer.settingsManager.parseSettingsClass(CraftableIceSettings.class);
-        //$$ CarpetServer.settingsManager.parseSettingsClass(StonecuttableSnowBricksSettings.class);
-        //#endif
     }
 
     /**
@@ -81,7 +64,7 @@ public final class RecipeDatapackRegistry {
                 "craftableCoralBlocks",
                 "carpet.rule.craftableCoralBlocks.conflict.locked",
                 CraftableCoralBlocksState::isConflictLocked,
-                CraftableCoralBlocksSettings::effective,
+                CraftableCoralBlocksState::effective,
                 CraftableCoralBlocksConflictDetector::recomputeAndNotify,
                 CraftableCoralBlocksRecipeBookHelper::onReload,
                 CraftableCoralBlocksRecipeBookHelper::onPackDisable,
@@ -92,17 +75,17 @@ public final class RecipeDatapackRegistry {
     private static RecipePackCoordinator.ManagedPack calcitePack() {
         return new RecipePackCoordinator.ManagedPack(
                 CALCITE_STONECUTTING_PACK,
-                "calciteStonecuttingRecipe",
-                "carpet.rule.calciteStonecuttingRecipe.conflict.locked",
-                CalciteStonecuttingRecipeState::isConflictLocked,
-                CalciteStonecuttingRecipeSettings::effective,
-                CalciteStonecuttingRecipeConflictDetector::recomputeAndNotify,
-                CalciteStonecuttingMenuSyncHelper::onReload,
-                CalciteStonecuttingMenuSyncHelper::onPackDisabled,
+                "calciteFromDripstoneBlock",
+                "carpet.rule.calciteFromDripstoneBlock.conflict.locked",
+                CalciteFromDripstoneBlockState::isConflictLocked,
+                CalciteFromDripstoneBlockState::effective,
+                CalciteFromDripstoneBlockConflictDetector::recomputeAndNotify,
+                CalciteFromDripstoneBlockMenuSyncHelper::onReload,
+                CalciteFromDripstoneBlockMenuSyncHelper::onPackDisabled,
                 // 登录补齐解锁状态（切石配方没有配方书界面，但解锁提示由 RecipeBookAdd 包驱动）；
                 // 是否真的授予由「本包已收敛 + 规则生效 + 本包已选中 + 配方可解析」共同决定，
                 // 通用锁定提示仍由协调器统一处理。
-                CalciteStonecuttingMenuSyncHelper::onPlayerJoin,
-                CalciteStonecuttingRecipeState.LOCK::reset);
+                CalciteFromDripstoneBlockMenuSyncHelper::onPlayerJoin,
+                CalciteFromDripstoneBlockState.LOCK::reset);
     }
 }

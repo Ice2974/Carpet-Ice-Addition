@@ -90,7 +90,7 @@ Add a suffix to bots in the Tab list, using `&` to represent section symbols.
 - Suggested values: `#none`, `[Fake]`
 - Categories: `ICE`, `BOT`
 
-### calciteStonecuttingRecipe
+### calciteFromDripstoneBlock
 
 Allows dripstone blocks to be converted into calcite using a stonecutter.
 
@@ -108,6 +108,15 @@ Fixes a Carpet crash that can happen when leaving a singleplayer world after pre
 - Possible values: `false`, `true`
 - Categories: `ICE`, `BUGFIX`, `CLIENT`
 
+### cinnabarFromGeysers `MC>=26.2`
+
+Active geysers convert one adjacent sulfur block into cinnabar every second.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### commandKillItem
 
 Controls the permission of the /killitem command.
@@ -120,6 +129,15 @@ Controls the permission of the /killitem command.
 ### commandMachineStatus
 
 Controls the permission of the /machineStatus command.
+
+- Type: `String`
+- Default: `ops`
+- Possible values: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
+- Categories: `ICE`, `COMMAND`
+
+### commandNetherPortalCreationController
+
+Controls the permission of the /netherPortalCreationController command.
 
 - Type: `String`
 - Default: `ops`
@@ -197,7 +215,7 @@ Allows falling blocks to trigger the vanilla duplication behavior when teleporti
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### disableIllegalTextCharacterCheck
 
@@ -262,7 +280,7 @@ When a dispenser fires a water bottle at an unwaxed copper block that can oxidiz
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`, `DISPENSER`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`, `DISPENSER`
 
 ### easyWaterloggedBlockPlacement
 
@@ -271,7 +289,7 @@ Allows players holding a water bucket in the offhand to directly place waterlogg
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### enchantedGoldenAppleEffectRollback
 
@@ -312,6 +330,15 @@ Makes pickaxes the proper tools for breaking frosted ice.
 ### iceLikeMagmaBlocks
 
 When players break magma blocks with tools without Silk Touch, the magma block does not drop, and a lava source is generated using ice-like support checks when the block below provides valid solid support or liquid support.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
+
+### ironGolemDropsRawIron
+
+Iron golems drop 3 to 5 additional raw iron on death.
 
 - Type: `boolean`
 - Default: `false`
@@ -412,7 +439,7 @@ Prevents a name tag from being consumed when its name is identical to the entity
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `BUGFIX`
+- Categories: `ICE`, `BUGFIX`, `SURVIVAL`
 
 ### phantomSpawnWarning
 
@@ -441,20 +468,18 @@ Fixes the issue where a music disc can keep playing after being quickly inserted
 - Possible values: `false`, `true`
 - Categories: `ICE`, `BUGFIX`
 
-### renewableRawIron
+### silkTouchFrostedIce
 
-Master mason villagers offer 1 block of raw iron for 4 to 8 emeralds as an extra trade.
-
-> The rule only affects trade list **generation** and does not modify an already generated trade list.
+Drops 1 regular ice when broken using any tool with the Silk Touch enchantment.
 
 - Type: `boolean`
 - Default: `false`
 - Possible values: `false`, `true`
-- Categories: `ICE`, `FEATURE`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
-### silkTouchFrostedIce
+### sonicBoomDropsEchoShards
 
-Drops 1 regular ice when broken using any tool with the Silk Touch enchantment.
+Non-player mobs directly killed by a warden's sonic boom drop one additional echo shard if vanilla loot-dropping conditions are met.
 
 - Type: `boolean`
 - Default: `false`
@@ -492,13 +517,21 @@ Prevents anvils from being damaged by use or falling, with options to protect on
 - Possible values: `false`, `true`, `useOnly`, `fallOnly`
 - Categories: `ICE`, `FEATURE`
 
+### tuffFromBubbleColumns
+
+Lava flowing downward into a downward bubble column generates tuff.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### villagerTradingOptimization
 
 Naming a villager trade trims its AI to the minimum behavior set required by a fixed trading hall.
 
 > CORE keeps only drowning avoidance, workstation validity checks, and nearby workstation claiming without pathfinding (a workstation is claimed only when it lies within the restock check distance of about 1.73 blocks; once claimed, villagers can still bind the workstation, gain a profession, and reset to unemployed as usual)\
-> WORK keeps only the restocking behavior, with hard restock semantics such as daily restock counts, intervals, and cross-day resets matching vanilla. Villagers never pathfind or move toward workstations, and the task lists of all other activities (meeting, resting, idling, panicking, raiding, playing, etc.) are cleared.\
-> Workstation bindings are checked periodically beyond vanilla's nearby validation range. Invalid or cross-dimension bindings are released before attempting to claim a nearby workstation; valid distant bindings are retained.
+> WORK keeps only the restocking behavior, with hard restock semantics such as daily restock counts, intervals, and cross-day resets matching vanilla. Villagers never pathfind or move toward workstations, and the task lists of all other activities (meeting, resting, idling, panicking, raiding, playing, etc.) are cleared.
 
 - Type: `boolean`
 - Default: `false`

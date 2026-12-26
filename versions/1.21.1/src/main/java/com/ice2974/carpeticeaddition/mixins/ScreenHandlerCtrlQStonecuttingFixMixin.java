@@ -1,6 +1,6 @@
 package com.ice2974.carpeticeaddition.mixins;
 
-import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionLowVersionSettings;
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -38,7 +38,7 @@ public abstract class ScreenHandlerCtrlQStonecuttingFixMixin {
             return;
         }
         // 只接管切石机输出槽的 Ctrl+Q；其余点击（普通 Q、Shift 点击、左右键、拖拽）走原版路径
-        if (!CarpetIceAdditionLowVersionSettings.ctrlQStonecuttingFix
+        if (!CarpetIceAdditionSettings.ctrlQStonecuttingFix
                 || actionType != ClickType.THROW
                 || button != 1
                 || slotIndex != 1

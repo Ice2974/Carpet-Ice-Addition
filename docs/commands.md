@@ -4,6 +4,7 @@
 | - | - | - |
 | `/killitem` | `commandKillItem` | 清理掉落物，并管理清理黑名单与命名掉落物配置。 |
 | `/machineStatus` | `commandMachineStatus` | 查询生电机器当前状态，需要手动保存机器关机时的基准方块状态。 |
+| `/netherPortalCreationController` | `commandNetherPortalCreationController` | 控制实体穿过下界传送门时在目标维度创建新传送门的模式与黑白名单。 |
 | `/weakload` | `commandWeakload` | 持久化弱加载指定区块，维持计划刻与方块实体刻而不处理实体刻。 |
 
 ## /killitem
@@ -38,11 +39,11 @@
 | `<item>` | 物品注册表 ID | `minecraft:diamond`、`minecraft:netherite_ingot` |
 | `<true\|false>` | 布尔值开关 | `true`、`false` |
 
-清理结果会以多行摘要显示实体数、物品数和最多 5 类物品明细；如果明细超过 5 类，玩家聊天反馈会显示 `[展开]`，点击后通过 `/killitem detail <resultId> <page>` 查看缓存的完整分页明细，不会重新执行 `/killitem all`、`/killitem dimension` 或 `/killitem range`。
+### 行为说明
 
-清理明细缓存约 10 分钟后过期，过期后需要重新执行清理命令。控制台、命令方块和 RCON 执行清理命令时只显示普通截断摘要，不生成可点击展开按钮。
-
-配置读取失败时暂用默认值，并拒绝后续配置写入，以免覆盖原有黑名单和设置；修复配置文件后需重启服务器或重新进入该存档。
+- 清理结果会以多行摘要显示实体数、物品数和最多 5 类物品明细；如果明细超过 5 类，玩家聊天反馈会显示 `[展开]`，点击后通过 `/killitem detail <resultId> <page>` 查看缓存的完整分页明细，不会重新执行 `/killitem all`、`/killitem dimension` 或 `/killitem range`。
+- 清理明细缓存约 10 分钟后过期，过期后需要重新执行清理命令。控制台、命令方块和 RCON 执行清理命令时只显示普通截断摘要，不生成可点击展开按钮。
+- 配置读取失败时暂用默认值，并拒绝后续配置写入，以免覆盖原有黑名单和设置；修复配置文件后需重启服务器或重新进入该存档。
 
 ## /machineStatus
 
@@ -84,7 +85,46 @@
 | `关机` | 目标区块已加载，且当前方块状态与保存的关机状态完全一致 |
 | `未加载` | 维度存在，但目标区块尚未完成加载；命令不会强制加载区块，也不会等待正在加载的区块 |
 
-机器配置读取失败时暂用空记录，并拒绝后续记录修改，以免覆盖原有数据；修复配置文件后需重启服务器或重新进入该存档。
+### 行为说明
+
+- 机器配置读取失败时暂用空记录，并拒绝后续记录修改，以免覆盖原有数据；修复配置文件后需重启服务器或重新进入该存档。
+- 如需在聊天栏实时接收已登记机器的状态变化通知，可订阅 `/log machineStatus`，详见 [记录器文档](loggers.md#machinestatus)。
+
+## /netherPortalCreationController
+
+### 相关规则
+
+`commandNetherPortalCreationController`
+
+### 指令语法
+
+| 指令 | 作用 |
+| - | - |
+| `/netherPortalCreationController mode vanilla` | 将控制模式设为 `vanilla`（恢复原版行为） |
+| `/netherPortalCreationController mode whitelist` | 将控制模式设为 `whitelist`（白名单模式） |
+| `/netherPortalCreationController mode blacklist` | 将控制模式设为 `blacklist`（黑名单模式） |
+| `/netherPortalCreationController whitelist [list]` | 查看当前白名单条目数量与列表（省略 `list` 时与 `/netherPortalCreationController whitelist list` 等效） |
+| `/netherPortalCreationController whitelist add <entity>` | 将指定实体类型加入白名单 |
+| `/netherPortalCreationController whitelist remove <entity>` | 将指定实体类型移出白名单 |
+| `/netherPortalCreationController whitelist clear` | 清空白名单 |
+| `/netherPortalCreationController blacklist [list]` | 查看当前黑名单条目数量与列表（省略 `list` 时与 `/netherPortalCreationController blacklist list` 等效） |
+| `/netherPortalCreationController blacklist add <entity>` | 将指定实体类型加入黑名单 |
+| `/netherPortalCreationController blacklist remove <entity>` | 将指定实体类型移出黑名单 |
+| `/netherPortalCreationController blacklist clear` | 清空黑名单 |
+
+### 参数说明
+
+| 参数 | 说明 | 示例 |
+| - | - | - |
+| `<entity>` | 实体类型注册表 ID（支持省略 `minecraft:` 前缀，包含 `minecraft:player`，不支持 `#tag` 或实体选择器）；`add` 校验存在于注册表，`remove` 允许移除已存在于当前名单中的合法资源 ID | `minecraft:player`、`zombie`、`minecraft:item` |
+
+### 行为说明
+
+- 仅控制实体穿过下界传送门时在目标维度生成新传送门的行为；目标维度已存在可用传送门时仍正常传送，在当前维度直接点火激活黑曜石框架不受影响。
+- `/netherPortalCreationController whitelist [list]` 与 `/netherPortalCreationController blacklist [list]` 仅输出对应名单的条目数量与内容（按配置记录顺序以 `, ` 拼接，空名单显示为 `无`），不附带当前 `mode` 或写保护状态提示；省略 `list` 与带 `list` 写法完全等效。
+- 默认模式为 `vanilla`，白名单与黑名单默认均为空：`vanilla` 保持原版行为；`whitelist` 仅允许白名单内实体建门（白名单为空时禁止所有实体建门）；`blacklist` 仅禁止黑名单内实体建门（黑名单为空时允许所有实体建门）。
+- 配置按存档独立保存在世界目录下的 `carpet-ice-addition/nether_portal_creation_controller.json` 中（不同存档相互独立），在首次通过命令修改配置时创建。
+- 加载存档时若遇到 JSON 损坏或非法 `mode` 值，会记录错误日志并进入写保护模式，暂按 `vanilla` 模式与空名单运行并拒绝后续命令写入，直到人工修复配置文件并重启服务器或重新进入该存档。
 
 ## /weakload
 
@@ -113,6 +153,5 @@
 
 - 命令语法、坐标解释、范围限制（单次最多 256 个区块、坐标须在 -30000000 到 29999999 之间）与原版 `/forceload` 保持一致，操作的是命令来源所在维度。
 - 玩家、`/forceload` 等更强加载来源存在时按原版规则自然提供更高加载等级，强来源消失后区块自动回落到弱加载。
-- 弱加载记录与票据和原版 `/forceload` 相互独立：删除其中一种加载不会影响另一种，`/forceload remove all` 也不会移除弱加载。
 - 弱加载记录保存在世界目录下的 `carpet-ice-addition/weakload.json` 中，服务器重启或单人世界重新进入后自动恢复；维度暂时不存在时其记录保留，不会因其他维度的变更被删除。
 - 数据文件损坏时，原文件会被重命名为 `weakload.json.corrupt` 后从空记录继续；若无法完成重命名，数据将进入保护模式并拒绝后续变更，需修复存档文件后重启服务器。

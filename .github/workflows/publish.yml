@@ -111,7 +111,7 @@ jobs:
       - name: Build and verify
         if: github.event_name == 'release'
         # 与 Build 的独立门禁一致；四个长期 verify 任务已接入 check 生命周期，此处保留显式调用作为双保险。
-        run: ./gradlew build :1.21.11:test verifyCraftableCoralBlocksJars verifyCalciteStonecuttingRecipeJars verifyFabricModJson verifyMixinConfigs --stacktrace
+        run: ./gradlew build :1.21.11:test verifyCraftableCoralBlocksJars verifyCalciteFromDripstoneBlockJars verifyFabricModJson verifyMixinConfigs --stacktrace
 
       - name: Collect release jars and build manifest
         env:
@@ -164,7 +164,8 @@ jobs:
               if len(ordered) == 1:
                   return value
               (lower, lo), (upper, hi) = ordered
-              if lo[:2] == hi[:2] and abs((hi[2] if len(hi) > 2 else 0) - (lo[2] if len(lo) > 2 else 0)) >= 2:
+              patch_span = abs((hi[2] if len(hi) > 2 else 0) - (lo[2] if len(lo) > 2 else 0))
+              if lo[:2] == hi[:2] and patch_span >= (1 if lo[0] == 26 else 2):
                   return f"{lo[0]}.{lo[1]}.x"
               return f"{lower}-{upper}"
 

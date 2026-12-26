@@ -59,6 +59,8 @@
 - 根 src 必须保持「main 态」：纯文本可直接按 1.21.11 编译；所有非 1.21.11 内容必须以 `//$$ ` 前缀的注释态出现在条件分支内；预处理指令行（`//#if` / `//#elseif` / `//#else` / `//#endif` / `//#disable-remap` 等）不加 `$$` 前缀。
 - **全平台只保留一份 Mixin 源码。** 每个 Mixin 类在仓库中只有一个手写 Java 源文件，各平台通过 preprocess 版本图复用。新增或修改 Mixin 时，先检查根源码和各平台目录，避免新增同名平台副本。
 - 宏只用于单处 ≤10 行、不改 Mixin 注入 descriptor 的小差异。注入目标结构、方法签名、AI 拓扑或 `@At` 存在结构性差异时，确需不同注入入口的版本使用独立命名的 Mixin，由 `gradle/mixins/registry.json` 按版本注册，共同行为复用共享 helper。
+- 规则字段统一声明在 `com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings`（唯一 Settings 类，版本差异用 `//#if MC` 门控）；不新增次级 `*Settings` 类。
+- 规则运行期辅助逻辑（缓存、状态机、校验器、Helper）放在 `rules/` 下，不放进 `settings/`，避免规则定义类直接耦合 `CommandSourceStack` 等运行期类型。
 - override 语义：非 core 平台的本地 `src/main/java` 按同路径整文件替换继承的变换输出，异路径附加。同路径替换不得用于维护同一个 Mixin 的多份源码。override 文件在所属平台直接编译，沿版本图传播给后继平台时经预处理，文件内不使用预处理指令。core（1.21.11）没有 Java override 层，本地 `src/main/java` 不参与编译。
 - 版本图边 mapping 文件（`versions/mapping-<a>-<b>.txt`）只在 automatic mapping 无法表达时添加条目（外部库 rename、成员移动、remap↔plain 边）；1.21.x remap 边通常保持 0 字节。修改 mapping 后必须全量编译验证受影响平台。
 - 严禁把根 src（java 或 resources）注册为独立 Gradle 子项目；Java source root 必须停在标准的 src/main/java，禁止把 com/... package 目录直接注册为 source root。
@@ -142,7 +144,7 @@
     ```
   - **修改内置资源包、配方或平台元数据（`fabric.mod.json`、`pack.mcmeta`）**：执行对应元数据与资源包校验：
     ```powershell
-    .\gradlew.bat verifyFabricModJson verifyCraftableCoralBlocksJars verifyCalciteStonecuttingRecipeJars
+    .\gradlew.bat verifyFabricModJson verifyCraftableCoralBlocksJars verifyCalciteFromDripstoneBlockJars
     ```
   - **涉及全项目集成、生命周期或发布工作流**：运行全量 `.\gradlew.bat build`（各平台 `check` 任务已自动级联挂载上述全部 verify 任务）；若修改发布解析相关脚本，在 build 后运行 `python scripts/verify_publish_resolver.py`。
   - **游戏内自动化测试（隔离无头服务端）**：仓库在 `tools/ingame-test/` 提供独立于正式源码与发布产物的无头游戏内自动化测试工具（运行期临时数据落于已忽略的 `.tmp/ingame-test/`）；具体依赖、CLI 参数、套件执行方式、受控反向验证与边界说明以 `tools/ingame-test/README.md` 为准。自动化结果仅代表服务端逻辑、世界/持久化状态、日志及网络协议发包层验证，不替代真实图形客户端渲染、交互与主观体感的人工验收。

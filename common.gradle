@@ -281,7 +281,7 @@ if (project.name == rootProject.ext.mainProjectName) {
 
 // 发布 jar 命名：由 release_minecraft_range 推导 label（集中单处实现）
 // 规则：区间按 ~ 或 - 拆分升序排序；单值区间 label 为原文；
-//       两端 major.minor 相同且 patch 跨度 >= 2 时 label 为 X.Y.x，否则为 lower-upper
+//       同一 major.minor 下，26 系列跨一个补丁版本即使用 X.Y.x，其他系列至少跨两个
 def releaseMinecraftRange = project.release_minecraft_range.toString().trim()
 def compareMcVersions = { String left, String right ->
     def leftParts = left.tokenize('.').collect { part -> part.toInteger() }
@@ -320,7 +320,7 @@ if (sortedRangeParts.size() <= 1) {
     )
     def patchSpan = Math.abs(toPatchValue(upperParts) - toPatchValue(lowerParts))
 
-    if (sameMajorMinor && patchSpan >= 2) {
+    if (sameMajorMinor && patchSpan >= (lowerParts[0] == 26 ? 1 : 2)) {
         releaseMinecraftLabel = "${lowerParts[0]}.${lowerParts[1]}.x"
     } else {
         releaseMinecraftLabel = "${lower}-${upper}"

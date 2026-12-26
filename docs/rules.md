@@ -90,7 +90,7 @@
 - 参考值: `#none`, `[Fake]`
 - 分类: `ICE`, `BOT`
 
-### 方解石切石配方 (calciteStonecuttingRecipe)
+### 滴水石切制方解石 (calciteFromDripstoneBlock)
 
 允许使用切石机将滴水石块加工为方解石。
 
@@ -108,6 +108,15 @@
 - 可选值: `false`, `true`
 - 分类: `ICE`, `BUGFIX`, `CLIENT`
 
+### 间歇泉生成朱砂 (cinnabarFromGeysers) `MC>=26.2`
+
+活跃的间歇泉每秒将其水柱侧面的一块普通硫磺转化为朱砂。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### 掉落物清理指令 (commandKillItem)
 
 控制 /killitem 命令权限。
@@ -120,6 +129,15 @@
 ### 机器状态检查命令 (commandMachineStatus)
 
 控制 /machineStatus 命令权限。
+
+- 类型: `String`
+- 默认值: `ops`
+- 可选值: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
+- 分类: `ICE`, `COMMAND`
+
+### 下界门创建控制命令 (commandNetherPortalCreationController)
+
+控制 /netherPortalCreationController 命令权限。
 
 - 类型: `String`
 - 默认值: `ops`
@@ -197,7 +215,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### 禁用非法字符检查 (disableIllegalTextCharacterCheck)
 
@@ -262,7 +280,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`, `DISPENSER`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`, `DISPENSER`
 
 ### 轻松含水放置 (easyWaterloggedBlockPlacement)
 
@@ -271,7 +289,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
 ### 附魔金苹果效果回调 (enchantedGoldenAppleEffectRollback)
 
@@ -312,6 +330,15 @@
 ### 类冰岩浆块 (iceLikeMagmaBlocks)
 
 玩家使用不带精准采集的工具破坏岩浆块时不掉落岩浆块，并根据类似冰块的判定逻辑，在下方为有效固体支撑或液体支撑时生成岩浆源。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
+
+### 铁傀儡掉落粗铁 (ironGolemDropsRawIron)
+
+铁傀儡死亡时额外掉落 3-5 个粗铁。
 
 - 类型: `boolean`
 - 默认值: `false`
@@ -412,7 +439,7 @@
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `BUGFIX`
+- 分类: `ICE`, `BUGFIX`, `SURVIVAL`
 
 ### 幻翼生成预警 (phantomSpawnWarning)
 
@@ -441,20 +468,18 @@
 - 可选值: `false`, `true`
 - 分类: `ICE`, `BUGFIX`
 
-### 可再生粗铁 (renewableRawIron)
+### 可采集霜冰 (silkTouchFrostedIce)
 
-大师级石匠村民可用 4 至 8 颗绿宝石购买 1 个粗铁块，作为额外交易加入。
-
-> 规则只影响交易列表的**生成**，不修改已经生成的交易列表。
+使用任意带有精准采集附魔的工具破坏霜冰时，会掉落 1 个普通冰。
 
 - 类型: `boolean`
 - 默认值: `false`
 - 可选值: `false`, `true`
-- 分类: `ICE`, `FEATURE`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
-### 可采集霜冰 (silkTouchFrostedIce)
+### 音波击杀掉落回响碎片 (sonicBoomDropsEchoShards)
 
-使用任意带有精准采集附魔的工具破坏霜冰时，会掉落 1 个普通冰。
+被坚守者音波攻击直接杀死且满足原版战利品掉落条件的非玩家生物会额外掉落一个回响碎片。
 
 - 类型: `boolean`
 - 默认值: `false`
@@ -492,13 +517,21 @@
 - 可选值: `false`, `true`, `useOnly`, `fallOnly`
 - 分类: `ICE`, `FEATURE`
 
+### 气泡柱生成凝灰岩 (tuffFromBubbleColumns)
+
+岩浆向下流入下沉气泡柱时生成凝灰岩。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`, `SURVIVAL`
+
 ### 村民交易优化 (villagerTradingOptimization)
 
 当村民被命名为 trade 时，将其 AI 精简为面向固定式村民交易所的最小行为集。
 
 > CORE 仅保留防溺水、工作站有效性校验、无寻路的近距离工作站认领（工作站需位于补货判定距离约 1.73 格内才会被认领，认领后仍可正常绑定工作站、赋职业与失业重置）\
-> WORK 仅保留补货行为，每日补货次数、间隔、跨日重置等补货硬语义与原版一致。村民不会为工作站寻路或移动，其余活动（见面、休息、空闲、恐慌、袭击、玩耍等）的任务列表被清空。\
-> 工作站绑定会定期校验，不受原版近距离校验范围限制；失效或跨维度的绑定会释放后重新尝试认领附近工作站，仍有效的远处绑定保留。
+> WORK 仅保留补货行为，每日补货次数、间隔、跨日重置等补货硬语义与原版一致。村民不会为工作站寻路或移动，其余活动（见面、休息、空闲、恐慌、袭击、玩耍等）的任务列表被清空。
 
 - 类型: `boolean`
 - 默认值: `false`

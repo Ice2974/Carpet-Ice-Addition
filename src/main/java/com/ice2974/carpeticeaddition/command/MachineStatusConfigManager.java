@@ -13,8 +13,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.Function;
 
 public final class MachineStatusConfigManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(MachineStatusConfigManager.class);
@@ -28,30 +30,60 @@ public final class MachineStatusConfigManager {
     private static Path configPath;
     private static State state = State.DEFAULT;
     private static boolean writeProtected;
+    private static long nextRecordId = 1L;
+    private static Function<Collection<TrackedMachineRecord>, MachineStatusPositionIndex> indexBuilder =
+            MachineStatusPositionIndex::build;
 
     private MachineStatusConfigManager() {
+    }
+
+    static synchronized void setIndexBuilderForTest(
+            Function<Collection<TrackedMachineRecord>, MachineStatusPositionIndex> builder
+    ) {
+        indexBuilder = builder == null ? MachineStatusPositionIndex::build : builder;
     }
 
     public static synchronized void initialize(Path saveRoot) {
         configPath = resolvePath(saveRoot);
         writeProtected = false;
-        state = load(configPath);
+        State loaded = load(configPath);
+        MachineStatusPositionIndex candidateIndex;
+        try {
+            candidateIndex = indexBuilder.apply(loaded.machines.values());
+        } catch (RuntimeException exception) {
+            writeProtected = true;
+            LOGGER.error(
+                    "Failed to build machine status position index for {}. Using defaults with writes disabled until the file is fixed and the server restarted.",
+                    configPath,
+                    exception
+            );
+            loaded = State.DEFAULT.copy();
+            candidateIndex = MachineStatusPositionIndex.EMPTY;
+        }
+        state = loaded;
+        MachineStatusMonitor.updateIndex(candidateIndex);
     }
 
     public static synchronized void shutdown() {
         configPath = null;
         state = State.DEFAULT;
         writeProtected = false;
+        MachineStatusMonitor.updateIndex(MachineStatusPositionIndex.EMPTY);
     }
 
     public static synchronized List<MachineRecord> snapshot() {
         ensureInitialized();
-        return List.copyOf(state.machines.values());
+        List<MachineRecord> result = new ArrayList<>(state.machines.size());
+        for (TrackedMachineRecord tracked : state.machines.values()) {
+            result.add(tracked.record());
+        }
+        return List.copyOf(result);
     }
 
     public static synchronized MachineRecord getMachine(String name) {
         ensureInitialized();
-        return state.machines.get(name);
+        TrackedMachineRecord tracked = state.machines.get(name);
+        return tracked == null ? null : tracked.record();
     }
 
     public static synchronized boolean containsMachine(String name) {
@@ -69,9 +101,11 @@ public final class MachineStatusConfigManager {
     ) throws IOException {
         ensureWritable();
         State updated = state.copy();
-        updated.machines.put(name, new MachineRecord(name, dimension, x, y, z, shutdownBlockState));
-        save(updated);
-        state = updated;
+        updated.machines.put(name, new TrackedMachineRecord(
+                nextRecordId++,
+                new MachineRecord(name, dimension, x, y, z, shutdownBlockState)
+        ));
+        commitUpdatedState(updated);
     }
 
     public static synchronized boolean removeMachine(String name) throws IOException {
@@ -81,33 +115,33 @@ public final class MachineStatusConfigManager {
         }
         State updated = state.copy();
         updated.machines.remove(name);
-        save(updated);
-        state = updated;
+        commitUpdatedState(updated);
         return true;
     }
 
     public static synchronized MachineRecord renameMachine(String name, String newName) throws IOException {
         ensureWritable();
-        MachineRecord existing = state.machines.get(name);
-        if (existing == null) {
+        TrackedMachineRecord existingTracked = state.machines.get(name);
+        if (existingTracked == null) {
             return null;
         }
+        MachineRecord existing = existingTracked.record();
 
         State updated = state.copy();
         updated.machines.remove(name);
         MachineRecord renamed = new MachineRecord(newName, existing.dimension(), existing.x(), existing.y(), existing.z(), existing.shutdownBlockState());
-        updated.machines.put(newName, renamed);
-        save(updated);
-        state = updated;
+        updated.machines.put(newName, new TrackedMachineRecord(nextRecordId++, renamed));
+        commitUpdatedState(updated);
         return renamed;
     }
 
     public static synchronized MachineRecord updateMachineState(String name, String shutdownBlockState) throws IOException {
         ensureWritable();
-        MachineRecord existing = state.machines.get(name);
-        if (existing == null) {
+        TrackedMachineRecord existingTracked = state.machines.get(name);
+        if (existingTracked == null) {
             return null;
         }
+        MachineRecord existing = existingTracked.record();
 
         State updated = state.copy();
         MachineRecord replacement = new MachineRecord(
@@ -118,9 +152,8 @@ public final class MachineStatusConfigManager {
                 existing.z(),
                 shutdownBlockState
         );
-        updated.machines.put(name, replacement);
-        save(updated);
-        state = updated;
+        updated.machines.put(name, new TrackedMachineRecord(nextRecordId++, replacement));
+        commitUpdatedState(updated);
         return replacement;
     }
 
@@ -133,21 +166,35 @@ public final class MachineStatusConfigManager {
             String shutdownBlockState
     ) throws IOException {
         ensureWritable();
-        MachineRecord existing = state.machines.get(name);
-        if (existing == null) {
+        TrackedMachineRecord existingTracked = state.machines.get(name);
+        if (existingTracked == null) {
             return null;
         }
+        MachineRecord existing = existingTracked.record();
 
         State updated = state.copy();
         MachineRecord replacement = new MachineRecord(existing.name(), dimension, x, y, z, shutdownBlockState);
-        updated.machines.put(name, replacement);
-        save(updated);
-        state = updated;
+        updated.machines.put(name, new TrackedMachineRecord(nextRecordId++, replacement));
+        commitUpdatedState(updated);
         return replacement;
     }
 
     public static Path resolvePath(Path saveRoot) {
         return saveRoot.resolve(MOD_DIRECTORY).resolve(FILE_NAME);
+    }
+
+    private static void commitUpdatedState(State updated) throws IOException {
+        // 先于磁盘写入构建候选空间索引：若构建失败则不落盘、不改内存、不改运行时索引。
+        MachineStatusPositionIndex candidateIndex;
+        try {
+            candidateIndex = indexBuilder.apply(updated.machines.values());
+        } catch (RuntimeException exception) {
+            LOGGER.error("Failed to build candidate machine status position index before saving {}", configPath, exception);
+            throw new IOException("Failed to build machine status position index", exception);
+        }
+        save(updated);
+        state = updated;
+        MachineStatusMonitor.updateIndex(candidateIndex);
     }
 
     private static void ensureInitialized() {
@@ -181,13 +228,16 @@ public final class MachineStatusConfigManager {
                         LOGGER.warn("Duplicate machine status entry '{}' found in {}. Keeping the first one.", recordData.name, path);
                         continue;
                     }
-                    loaded.machines.put(recordData.name, new MachineRecord(
-                            recordData.name,
-                            recordData.dimension == null ? "" : recordData.dimension,
-                            recordData.x,
-                            recordData.y,
-                            recordData.z,
-                            recordData.shutdownBlockState == null ? "" : recordData.shutdownBlockState
+                    loaded.machines.put(recordData.name, new TrackedMachineRecord(
+                            nextRecordId++,
+                            new MachineRecord(
+                                    recordData.name,
+                                    recordData.dimension == null ? "" : recordData.dimension,
+                                    recordData.x,
+                                    recordData.y,
+                                    recordData.z,
+                                    recordData.shutdownBlockState == null ? "" : recordData.shutdownBlockState
+                            )
                     ));
                 }
             }
@@ -229,12 +279,15 @@ public final class MachineStatusConfigManager {
     public record MachineRecord(String name, String dimension, int x, int y, int z, String shutdownBlockState) {
     }
 
+    public record TrackedMachineRecord(long recordId, MachineRecord record) {
+    }
+
     private static final class State {
         private static final State DEFAULT = new State(new LinkedHashMap<>());
 
-        private final LinkedHashMap<String, MachineRecord> machines;
+        private final LinkedHashMap<String, TrackedMachineRecord> machines;
 
-        private State(LinkedHashMap<String, MachineRecord> machines) {
+        private State(LinkedHashMap<String, TrackedMachineRecord> machines) {
             this.machines = machines;
         }
 
@@ -251,8 +304,8 @@ public final class MachineStatusConfigManager {
 
         private ConfigFileData(State state) {
             this.machines = new ArrayList<>(state.machines.size());
-            for (MachineRecord record : state.machines.values()) {
-                this.machines.add(new MachineRecordData(record));
+            for (TrackedMachineRecord tracked : state.machines.values()) {
+                this.machines.add(new MachineRecordData(tracked.record()));
             }
         }
     }

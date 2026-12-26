@@ -1,5 +1,6 @@
 package com.ice2974.carpeticeaddition.rules;
 
+import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import java.util.List;
@@ -9,11 +10,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class RecipeConflictComponentsTest {
     @AfterEach void reset() {
         CraftableCoralBlocksState.LOCK.reset();
-        CalciteStonecuttingRecipeState.LOCK.reset();
+        CalciteFromDripstoneBlockState.LOCK.reset();
+        CarpetIceAdditionSettings.craftableCoralBlocks = false;
+        CarpetIceAdditionSettings.calciteFromDripstoneBlock = false;
     }
 
     @Test void productionLocksAreIndependentAndRetainExplicitOff() {
-        RecipeConflictLock a = CraftableCoralBlocksState.LOCK, b = CalciteStonecuttingRecipeState.LOCK;
+        RecipeConflictLock a = CraftableCoralBlocksState.LOCK, b = CalciteFromDripstoneBlockState.LOCK;
         boolean[] fields = {true, true};
         assertEquals(RecipeConflictLock.Transition.LOCKED, a.apply(RecipeConflictLock.Detection.CONFLICT, () -> fields[0], v -> fields[0] = v));
         assertEquals(RecipeConflictLock.Transition.LOCKED, b.apply(RecipeConflictLock.Detection.CONFLICT, () -> fields[1], v -> fields[1] = v));
@@ -31,25 +34,25 @@ class RecipeConflictComponentsTest {
 
     @Test void existingRuleValidatorsAndFieldsShareTheProductionLocks() {
         var coral = new CraftableCoralBlocksValidator();
-        var calcite = new CalciteStonecuttingRecipeValidator();
-        com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings.craftableCoralBlocks = true;
-        com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe = true;
+        var calcite = new CalciteFromDripstoneBlockValidator();
+        CarpetIceAdditionSettings.craftableCoralBlocks = true;
+        CarpetIceAdditionSettings.calciteFromDripstoneBlock = true;
         CraftableCoralBlocksState.LOCK.apply(RecipeConflictLock.Detection.CONFLICT,
-                () -> com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings.craftableCoralBlocks,
-                v -> com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings.craftableCoralBlocks = v);
-        CalciteStonecuttingRecipeState.LOCK.apply(RecipeConflictLock.Detection.CONFLICT,
-                () -> com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe,
-                v -> com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe = v);
+                () -> CarpetIceAdditionSettings.craftableCoralBlocks,
+                v -> CarpetIceAdditionSettings.craftableCoralBlocks = v);
+        CalciteFromDripstoneBlockState.LOCK.apply(RecipeConflictLock.Detection.CONFLICT,
+                () -> CarpetIceAdditionSettings.calciteFromDripstoneBlock,
+                v -> CarpetIceAdditionSettings.calciteFromDripstoneBlock = v);
         assertNull(coral.validate(null, null, true, "true"));
         assertNull(calcite.validate(null, null, true, "true"));
         assertEquals(false, coral.validate(null, null, false, "false"));
         CraftableCoralBlocksState.LOCK.apply(RecipeConflictLock.Detection.NO_CONFLICT,
-                () -> false, v -> com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings.craftableCoralBlocks = v);
-        CalciteStonecuttingRecipeState.LOCK.apply(RecipeConflictLock.Detection.NO_CONFLICT,
-                () -> false, v -> com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe = v);
-        assertFalse(com.ice2974.carpeticeaddition.settings.CraftableCoralBlocksSettings.craftableCoralBlocks);
-        assertTrue(com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe);
-        com.ice2974.carpeticeaddition.settings.CalciteStonecuttingRecipeSettings.calciteStonecuttingRecipe = false;
+                () -> false, v -> CarpetIceAdditionSettings.craftableCoralBlocks = v);
+        CalciteFromDripstoneBlockState.LOCK.apply(RecipeConflictLock.Detection.NO_CONFLICT,
+                () -> false, v -> CarpetIceAdditionSettings.calciteFromDripstoneBlock = v);
+        assertFalse(CarpetIceAdditionSettings.craftableCoralBlocks);
+        assertTrue(CarpetIceAdditionSettings.calciteFromDripstoneBlock);
+        CarpetIceAdditionSettings.calciteFromDripstoneBlock = false;
     }
 
     @Test void writerFailureDoesNotGetSwallowedAndPreservesOriginalOrdering() {
@@ -94,7 +97,7 @@ class RecipeConflictComponentsTest {
         assertNotNull(root, "repository root");
         String build = java.nio.file.Files.readString(root.resolve("build.gradle"));
         assertEquals(CraftableCoralBlocksRecipes.RECIPE_PATHS, recipePaths(build, "craftableCoralRecipePaths"));
-        assertEquals(CalciteStonecuttingRecipeData.RECIPE_PATHS, recipePaths(build, "calciteStonecuttingRecipePaths"));
+        assertEquals(CalciteFromDripstoneBlockData.RECIPE_PATHS, recipePaths(build, "calciteFromDripstoneBlockRecipePaths"));
     }
     private static List<String> recipePaths(String build, String variable) {
         var match = java.util.regex.Pattern.compile("(?s)def " + variable + " = \\[(.*?)\\]").matcher(build);

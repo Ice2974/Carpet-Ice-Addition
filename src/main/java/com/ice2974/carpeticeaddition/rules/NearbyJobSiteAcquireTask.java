@@ -26,8 +26,7 @@ import net.minecraft.world.phys.Vec3;
  * - POTENTIAL_JOB_SITE 存在但已超出原版转换距离（2.0 格）或跨维度时（村民被水流、活塞、载具等移离），
  *   先经原版 releaseTicketFor 释放票据，再清除记忆，避免票据与 POTENTIAL_JOB_SITE 永久卡住
  *   （原版依赖已被本规则删除的 WalkTowardsJobSiteTask 超时释放）。
- * JOB_SITE 按同一随机周期校验，不受原版 ValidateNearbyPoi 的 16 格范围限制；
- * 跨维度或已不匹配职业的绑定先释放票据再清除记忆，随后允许近距离重新认领，仍有效的远处绑定保留。
+ * 已绑定 JOB_SITE 的健康村民每次仅做两次记忆存在性检查即短路，不产生 POI 查询；
  * 节流状态仅保存在任务实例字段中，随 Brain 重建重置，不写 NBT 或其他持久化数据。
  * 实体位置访问器在 1.21.9 起由 getPos 改名 getEntityPos，本档位统一用 getX/getY/getZ 构造等值 Vec3d 共编译。
  */
@@ -44,20 +43,17 @@ public class NearbyJobSiteAcquireTask extends Behavior<Villager> {
     private static final int RETRY_INTERVAL_JITTER = 20;
 
     private final Predicate<Holder<PoiType>> workstationPredicate;
-    private final Predicate<Holder<PoiType>> heldWorkstationPredicate;
     private long nextCheckTime;
 
 //#if MC>=12105
     public NearbyJobSiteAcquireTask(Holder<VillagerProfession> profession) {
         super(ImmutableMap.of());
         this.workstationPredicate = profession.value().acquirableJobSite();
-        this.heldWorkstationPredicate = profession.value().heldJobSite();
     }
 //#else
 //$$     public NearbyJobSiteAcquireTask(VillagerProfession profession) {
 //$$         super(ImmutableMap.of());
 //$$         this.workstationPredicate = profession.acquirableJobSite();
-//$$         this.heldWorkstationPredicate = profession.heldJobSite();
 //$$     }
 //#endif
 
@@ -67,7 +63,7 @@ public class NearbyJobSiteAcquireTask extends Behavior<Villager> {
             this.cleanUpDisplacedPotentialSite(world, entity);
             return false;
         }
-        if (entity.isBaby()) {
+        if (entity.isBaby() || entity.getBrain().hasMemoryValue(MemoryModuleType.JOB_SITE)) {
             return false;
         }
         if (this.nextCheckTime == 0L) {
@@ -80,10 +76,6 @@ public class NearbyJobSiteAcquireTask extends Behavior<Villager> {
     @Override
     protected void start(ServerLevel world, Villager entity, long time) {
         this.nextCheckTime = time + RETRY_INTERVAL + world.getRandom().nextInt(RETRY_INTERVAL_JITTER);
-        this.cleanUpInvalidJobSite(world, entity);
-        if (entity.getBrain().hasMemoryValue(MemoryModuleType.JOB_SITE)) {
-            return;
-        }
         Vec3 entityPos = villagerPosition(entity);
         PoiManager poiStorage = world.getPoiManager();
         poiStorage.findAllClosestFirstWithType(
@@ -94,18 +86,6 @@ public class NearbyJobSiteAcquireTask extends Behavior<Villager> {
                 .findFirst()
                 .ifPresent(pos -> entity.getBrain()
                         .setMemory(MemoryModuleType.POTENTIAL_JOB_SITE, GlobalPos.of(world.dimension(), pos)));
-    }
-
-    private void cleanUpInvalidJobSite(ServerLevel world, Villager entity) {
-        entity.getBrain()
-                .getMemory(MemoryModuleType.JOB_SITE)
-                .filter(pos -> pos.dimension() != world.dimension()
-                        || !world.getPoiManager().exists(pos.pos(), this.heldWorkstationPredicate))
-                .ifPresent(pos -> {
-                    // releasePoi 需要读取尚未清除的 GlobalPos，并在原绑定维度释放票据。
-                    entity.releasePoi(MemoryModuleType.JOB_SITE);
-                    entity.getBrain().eraseMemory(MemoryModuleType.JOB_SITE);
-                });
     }
 
     private static Vec3 villagerPosition(Villager entity) {
