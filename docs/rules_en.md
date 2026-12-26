@@ -144,15 +144,6 @@ Controls the permission of the /netherPortalCreationController command.
 - Possible values: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
 - Categories: `ICE`, `COMMAND`
 
-### commandWeakload
-
-Controls the permission of the /weakload command.
-
-- Type: `String`
-- Default: `ops`
-- Possible values: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
-- Categories: `ICE`, `COMMAND`
-
 ### craftableCoralBlocks
 
 Allows 9 coral fans of the same type to be crafted into the corresponding coral block, including dead coral variants.

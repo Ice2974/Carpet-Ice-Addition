@@ -5,7 +5,6 @@
 | `/killitem` | `commandKillItem` | Clears item entities and manages the cleanup blacklist and named-item cleanup setting. |
 | `/machineStatus` | `commandMachineStatus` | Checks the current status of technical machines. The baseline block state when each machine is shut down must be saved manually. |
 | `/netherPortalCreationController` | `commandNetherPortalCreationController` | Controls which entity types can create a new portal in the target dimension when passing through a nether portal. |
-| `/weakload` | `commandWeakload` | Marks chunks to stay weak loaded, keeping scheduled ticks and block entities running without entity ticking. |
 
 ## /killitem
 
@@ -125,33 +124,3 @@
 - Defaults to `vanilla` mode with empty whitelist and blacklist: `vanilla` keeps vanilla behavior; `whitelist` allows only listed entity types to create portals (an empty whitelist blocks all entities); `blacklist` blocks listed entity types from creating portals (an empty blacklist allows all entities).
 - Persists per world at `carpet-ice-addition/nether_portal_creation_controller.json` under the world directory (stored independently for each world), created upon the first command modification.
 - If reading fails when loading a world due to malformed JSON or an invalid `mode` value, an error is logged, the controller falls back to `vanilla` with empty lists, and write protection is enabled to reject subsequent command writes until the file is fixed and the server is restarted or the world is re-entered.
-
-## /weakload
-
-### Related Rule
-
-`commandWeakload`
-
-### Command Syntax
-
-| Command | Description |
-| - | - |
-| `/weakload add <from> [<to>]` | Marks the specified chunk (or chunk area) as weak loaded |
-| `/weakload remove <from> [<to>]` | Removes weak loading for the specified chunk (or chunk area) |
-| `/weakload remove all` | Removes all weak loaded chunks in the current dimension |
-| `/weakload query [<pos>]` | Queries chunks marked as weak loaded by this command in the current dimension |
-
-### Parameters
-
-| Parameter | Description | Example |
-| - | - | - |
-| `<from>` | Starting block column coordinates (X and Z only); when `<to>` is omitted, only the containing chunk is affected | `100 -200` |
-| `<to>` | Ending block column coordinates, forming a rectangular chunk area together with `<from>` | `200 -100` |
-| `<pos>` | Block column coordinates to query; when omitted, all weak loaded chunks in the current dimension are listed | `0 0` |
-
-### Behavior Notes
-
-- The command syntax, coordinate interpretation, and area limits (at most 256 chunks per invocation, coordinates must be within -30000000 to 29999999) match vanilla `/forceload`; the command operates on the dimension of the command source.
-- Stronger loading sources such as players and `/forceload` naturally provide a higher loading level following vanilla rules, and the chunk falls back to weak loading once the stronger source is gone.
-- Weak load records are stored in `carpet-ice-addition/weakload.json` under the world directory and are restored automatically after a server restart or re-entering a singleplayer world; records of temporarily missing dimensions are kept and never deleted by changes to other dimensions.
-- If the data file is corrupted, the original file is renamed to `weakload.json.corrupt` before continuing with empty records; if the rename fails, the data enters protection mode and rejects further changes until the world files are fixed and the server restarted.

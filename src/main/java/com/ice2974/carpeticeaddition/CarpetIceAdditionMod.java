@@ -22,8 +22,6 @@ import com.ice2974.carpeticeaddition.command.MachineStatusConfigManager;
 import com.ice2974.carpeticeaddition.command.MachineStatusLogger;
 import com.ice2974.carpeticeaddition.command.NetherPortalCreationControllerCommand;
 import com.ice2974.carpeticeaddition.command.NetherPortalCreationControllerConfigManager;
-import com.ice2974.carpeticeaddition.command.WeakloadCommand;
-import com.ice2974.carpeticeaddition.command.WeakloadManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import com.mojang.brigadier.CommandDispatcher;
@@ -52,8 +50,6 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
                 .getFriendlyString();
         CarpetServer.manageExtension(INSTANCE);
         RecipeDatapackRegistry.initialize();
-        // 1.21.5+ 票据类型必须写入 TICKET_TYPE 注册表且先于注册表冻结与世界加载
-        WeakloadManager.registerTicketType();
     }
 
     @Override
@@ -67,8 +63,7 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         CarpetServer.settingsManager.registerRuleObserver((source, rule, userInput) -> {
             String ruleName = rule.name();
             if ("commandKillItem".equals(ruleName) || "commandMachineStatus".equals(ruleName)
-                    || "commandNetherPortalCreationController".equals(ruleName)
-                    || "commandWeakload".equals(ruleName)) {
+                    || "commandNetherPortalCreationController".equals(ruleName)) {
                 MinecraftServer server = source != null ? source.getServer() : CarpetServer.minecraft_server;
                 if (server != null) {
                     CommandHelper.notifyPlayersCommandsChanged(server);
@@ -128,18 +123,6 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         MachineStatusLogger.register();
     }
 
-//#if MC<260000
-    @Override
-    public void onTick(MinecraftServer server) {
-        // 1.21.1–1.21.8 原版维度活跃判定不含自定义票据，空维度 300 tick 后会冻结方块实体刻，
-        // 需要对实际持有弱加载票据的维度清零 emptyTime；1.21.9+ 由票据 KEEP_DIMENSION_ACTIVE
-        // 标志位交由原版 hasActiveTickets 处理，不再额外调用
-        //#if MC<12109
-//$$        WeakloadManager.onServerTick(server);
-        //#endif
-    }
-//#endif
-
     @Override
     public void onPlayerLoggedIn(ServerPlayer player) {
         try {
@@ -163,7 +146,6 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         KillItemCommand.register(dispatcher);
         MachineStatusCommand.register(dispatcher);
         NetherPortalCreationControllerCommand.register(dispatcher);
-        WeakloadCommand.register(dispatcher);
     }
 
     @Override
@@ -173,7 +155,6 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         KillItemConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         MachineStatusConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
         NetherPortalCreationControllerConfigManager.initialize(server.getWorldPath(LevelResource.ROOT));
-        WeakloadManager.initialize(server.getWorldPath(LevelResource.ROOT));
         VillagerEventsRuntime.onServerLoaded(server);
         DeltaruneEasterEggs.onServerLoaded();
     }
@@ -193,12 +174,6 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
 
         FluidTickDelayCache.refreshCachedValues();
         VillagerTradingOptimizationRuleHelper.rebuildMismatchedVillagers(server);
-        try {
-            // 世界加载完成后恢复各维度弱加载票据；维度不存在时跳过，JSON 记录原样保留
-            WeakloadManager.restoreTickets(server);
-        } catch (Throwable throwable) {
-            reportFeatureCompatibilityIssue("weakload", throwable);
-        }
     }
 
     @Override
@@ -210,7 +185,6 @@ public final class CarpetIceAdditionMod implements ModInitializer, CarpetExtensi
         KillItemConfigManager.shutdown();
         MachineStatusConfigManager.shutdown();
         NetherPortalCreationControllerConfigManager.shutdown();
-        WeakloadManager.shutdown();
         DeltaruneEasterEggs.onServerClosed();
         try {
             RecipeDatapackRegistry.onServerClosed(server);

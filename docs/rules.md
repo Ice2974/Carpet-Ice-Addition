@@ -144,15 +144,6 @@
 - 可选值: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
 - 分类: `ICE`, `COMMAND`
 
-### 弱加载命令 (commandWeakload)
-
-控制 /weakload 命令权限。
-
-- 类型: `String`
-- 默认值: `ops`
-- 可选值: `false`, `true`, `ops`, `0`, `1`, `2`, `3`, `4`
-- 分类: `ICE`, `COMMAND`
-
 ### 可合成珊瑚块 (craftableCoralBlocks)
 
 允许使用 9 个同种类珊瑚扇合成对应的珊瑚块，死珊瑚扇同样生效。
