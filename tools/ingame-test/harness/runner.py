@@ -492,7 +492,7 @@ class TestContext:
             raise infra_exc
 
 
-_RCON_TRANSPORT_EXCEPTIONS = (RconTransportError, ConnectionError, BrokenPipeError)
+_RCON_TRANSPORT_EXCEPTIONS = (RconTransportError,)
 _RCON_PROTOCOL_EXCEPTIONS = (RconProtocolError,)
 _RCON_INFRA_EXCEPTIONS = (*_RCON_TRANSPORT_EXCEPTIONS, *_RCON_PROTOCOL_EXCEPTIONS)
 

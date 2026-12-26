@@ -992,6 +992,27 @@ class TestP2RconExceptionTaxonomyAndClassification(unittest.TestCase):
             self.assertEqual(payload["exit_code"], 1)
             self.assertEqual(payload["summary"]["not_run"], 0)
 
+    def test_bridge_broken_pipe_is_not_an_rcon_disconnect(self) -> None:
+        server = _FakeServer(_FakeRcon(self._make_healthy_handler()))
+        bridge = NodeProtocolClientManager(Path.cwd(), Path.cwd(), "1.21.11")
+        proc = mock.Mock()
+        proc.poll.return_value = None
+        proc.stdin.write.side_effect = BrokenPipeError("桥接进程已退出")
+
+        def _write_to_bridge(_ctx: TestContext) -> None:
+            with mock.patch.object(bridge, "_proc", proc):
+                bridge._rpc({"op": "list"}, timeout=0.1)
+
+        run = run_cases(server, [
+            CaseSpec("PIPE-01", "桥接管道断开", _write_to_bridge),
+            CaseSpec("PIPE-02", "后续 RCON 命令", lambda ctx: ctx.rcon("list")),
+        ])
+        proc.stdin.write.assert_called_once()
+        self.assertIsNone(run.infra_error)
+        self.assertEqual(run.results[0].failure_channel, "unexpected_exception")
+        self.assertEqual([r.status for r in run.results], ["ERROR", "PASS"])
+        self.assertEqual(determine_exit_code(run.results, run.infra_error), 1)
+
     def test_alive_server_rcon_transport_and_protocol_errors_not_mislabeled_server_exited(self) -> None:
         for exc_cls, expected_channel in (
             (RconTransportError, "rcon_transport_error"),
