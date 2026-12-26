@@ -13,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -30,6 +32,18 @@ if str(TOOL_ROOT) not in sys.path:
 import run_tests
 from harness.assertions import TestAssertionError
 from harness.player_client import ChatMessage, ChatSegment, NodeProtocolClientManager
+from harness.rcon import (
+    MAX_COMMAND_UTF8_BYTES,
+    PACKET_TYPE_AUTH,
+    PACKET_TYPE_EXEC,
+    PACKET_TYPE_RESPONSE,
+    RconClient,
+    RconError,
+    RconProtocolError,
+    RconTransportError,
+    RconValidationError,
+    assert_loopback_host,
+)
 from harness.report import write_reports
 from harness.runner import CaseSpec, TestContext, determine_exit_code, run_cases
 from harness.server import (
@@ -726,6 +740,392 @@ class TestP2ExitCodesAndServerCrashHandling(unittest.TestCase):
         self.assertEqual(suite_run.results[0].status, "FAIL")
         self.assertIsNone(suite_run.infra_error)
         self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 1)
+
+
+# =====================================================================
+# 7. P2（二轮审查）：RCON 异常细分、1440/1441 字节边界与基础设施分类
+# =====================================================================
+
+
+class _MiniLoopbackRconServer:
+    """运行在 127.0.0.1 动态端口上的最小 RCON 协议替身，用于精确测试边界与故障分类。"""
+
+    def __init__(self, mode: str = "echo", password: str = "secret") -> None:
+        self.mode = mode
+        self.password = password
+        self.received_commands: list[str] = []
+        self._srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._srv.bind(("127.0.0.1", 0))
+        self._srv.listen(4)
+        self.port = int(self._srv.getsockname()[1])
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+
+    def _recv_exact(self, conn: socket.socket, n: int) -> bytes:
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = conn.recv(n - len(buf))
+            if not chunk:
+                return b""
+            buf.extend(chunk)
+        return bytes(buf)
+
+    def _send_frame(self, conn: socket.socket, req_id: int, ptype: int, payload: str) -> None:
+        body = payload.encode("utf-8")
+        frame = struct.pack("<iii", 4 + 4 + len(body) + 2, req_id, ptype) + body + b"\x00\x00"
+        conn.sendall(frame)
+
+    def _serve(self) -> None:
+        self._srv.settimeout(0.2)
+        while not self._stop.is_set():
+            try:
+                conn, _ = self._srv.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            with conn:
+                conn.settimeout(2.0)
+                self._handle_conn(conn)
+
+    def _handle_conn(self, conn: socket.socket) -> None:
+        while not self._stop.is_set():
+            hdr = self._recv_exact(conn, 4)
+            if not hdr:
+                return
+            (plen,) = struct.unpack("<i", hdr)
+            body = self._recv_exact(conn, plen)
+            if len(body) < plen:
+                return
+            req_id, ptype = struct.unpack("<ii", body[:8])
+            text = body[8:-2].decode("utf-8", errors="replace")
+
+            if ptype == PACKET_TYPE_AUTH:
+                if self.mode == "bad_auth" or text != self.password:
+                    self._send_frame(conn, -1, PACKET_TYPE_EXEC, "")
+                else:
+                    self._send_frame(conn, req_id, PACKET_TYPE_EXEC, "")
+                continue
+
+            self.received_commands.append(text)
+            if self.mode == "close_on_exec":
+                return
+            if self.mode == "timeout_on_exec":
+                time.sleep(0.6)
+                return
+            if self.mode == "bad_resp_id":
+                self._send_frame(conn, req_id + 99, PACKET_TYPE_RESPONSE, "wrong id")
+                return
+            if self.mode == "bad_packet_len":
+                conn.sendall(struct.pack("<i", 2))
+                return
+            self._send_frame(conn, req_id, PACKET_TYPE_RESPONSE, f"ECHO:{len(text.encode('utf-8'))}:{text[:16]}")
+
+    def close(self) -> None:
+        self._stop.set()
+        try:
+            self._srv.close()
+        except OSError:
+            pass
+        self._thread.join(timeout=2.0)
+
+
+class TestP2RconExceptionTaxonomyAndClassification(unittest.TestCase):
+    def test_exception_hierarchy_and_loopback_validation(self) -> None:
+        self.assertTrue(issubclass(RconValidationError, RconError))
+        self.assertTrue(issubclass(RconTransportError, RconError))
+        self.assertTrue(issubclass(RconProtocolError, RconError))
+        self.assertFalse(issubclass(RconValidationError, RconTransportError))
+        self.assertFalse(issubclass(RconValidationError, RconProtocolError))
+        self.assertFalse(issubclass(RconTransportError, TimeoutError))
+
+        with self.assertRaises(RconValidationError) as cm:
+            assert_loopback_host("8.8.8.8")
+        self.assertIsInstance(cm.exception, RconError)
+
+        disconnected = RconClient("127.0.0.1", 25575, "secret")
+        with self.assertRaises(RconTransportError):
+            disconnected.command("list")
+
+    def test_1440_1441_utf8_boundaries_multibyte_and_connection_remains_usable(self) -> None:
+        srv = _MiniLoopbackRconServer(mode="echo")
+        client = RconClient("127.0.0.1", srv.port, "secret", timeout=2.0)
+        try:
+            client.connect()
+
+            # 1) 精确 1440 UTF-8 字节 ASCII 命令（含带前导 / 归一化）必须成功
+            cmd_1440 = "a" * MAX_COMMAND_UTF8_BYTES
+            resp_1440 = client.command(cmd_1440)
+            self.assertTrue(resp_1440.startswith("ECHO:1440:"))
+            resp_slash = client.command("/" + cmd_1440)
+            self.assertTrue(resp_slash.startswith("ECHO:1440:"))
+
+            # 2) 1441 UTF-8 字节 ASCII 命令必须抛出 RconValidationError 且不发包
+            sent_before = len(srv.received_commands)
+            with self.assertRaises(RconValidationError):
+                client.command("a" * (MAX_COMMAND_UTF8_BYTES + 1))
+            self.assertEqual(len(srv.received_commands), sent_before)
+
+            # 3) 多字节 UTF-8 字符边界：480 个中文字符 = 1440 字节成功；1441 / 1443 字节拒绝
+            cn_1440 = "测" * 480
+            self.assertEqual(len(cn_1440.encode("utf-8")), 1440)
+            self.assertTrue(client.command(cn_1440).startswith("ECHO:1440:"))
+
+            with self.assertRaises(RconValidationError):
+                client.command(cn_1440 + "a")  # 1441 字节
+            with self.assertRaises(RconValidationError):
+                client.command("测" * 481)  # 1443 字节
+            with self.assertRaises(RconValidationError):
+                client.command("say hi\x00bad")
+
+            # 4) 多次参数校验失败后，同一 RCON 连接仍可正常执行下一条合法命令
+            ok_resp = client.command("time query gametime")
+            self.assertEqual(ok_resp, "ECHO:19:time query gamet")
+        finally:
+            client.close()
+            srv.close()
+
+    def test_real_disconnect_timeout_and_protocol_errors_are_accurately_typed(self) -> None:
+        # 1) 认证失败 -> RconProtocolError
+        srv_auth = _MiniLoopbackRconServer(mode="bad_auth")
+        try:
+            c = RconClient("127.0.0.1", srv_auth.port, "secret", timeout=1.0)
+            with self.assertRaises(RconProtocolError):
+                c.connect()
+            c.close()
+        finally:
+            srv_auth.close()
+
+        # 2) 执行期间连接被关闭 -> RconTransportError
+        srv_close = _MiniLoopbackRconServer(mode="close_on_exec")
+        try:
+            c = RconClient("127.0.0.1", srv_close.port, "secret", timeout=1.0)
+            c.connect()
+            with self.assertRaises(RconTransportError):
+                c.command("list")
+            c.close()
+        finally:
+            srv_close.close()
+
+        # 3) socket 读取超时 -> RconTransportError（非裸 TimeoutError）
+        srv_to = _MiniLoopbackRconServer(mode="timeout_on_exec")
+        try:
+            c = RconClient("127.0.0.1", srv_to.port, "secret", timeout=0.15)
+            c.connect()
+            with self.assertRaises(RconTransportError):
+                c.command("list", timeout=0.15)
+            c.close()
+        finally:
+            srv_to.close()
+
+        # 4) 响应 ID 不匹配 / 非法包长度 -> RconProtocolError
+        for proto_mode in ("bad_resp_id", "bad_packet_len"):
+            with self.subTest(mode=proto_mode):
+                srv_p = _MiniLoopbackRconServer(mode=proto_mode)
+                try:
+                    c = RconClient("127.0.0.1", srv_p.port, "secret", timeout=1.0)
+                    c.connect()
+                    with self.assertRaises(RconProtocolError):
+                        c.command("list")
+                    c.close()
+                finally:
+                    srv_p.close()
+
+    def _make_healthy_handler(self):
+        tick_counter = [100]
+
+        def _handler(cmd: str, _wrapped: bool):
+            if cmd == "time query gametime":
+                tick_counter[0] += 5
+                return (f"The time is {tick_counter[0]}", 1, tick_counter[0])
+            if len(cmd.lstrip("/").encode("utf-8")) > MAX_COMMAND_UTF8_BYTES:
+                raise RconValidationError("RCON 命令超出入站长度限制")
+            return ("ok", 1, 1)
+
+        return _handler
+
+    def test_rcon_validation_error_is_case_error_exit_1_and_continues_remaining_cases(self) -> None:
+        server = _FakeServer(_FakeRcon(self._make_healthy_handler()))
+        c2_ran = False
+
+        def _c1(ctx: TestContext) -> None:
+            ctx.rcon("say " + "x" * (MAX_COMMAND_UTF8_BYTES + 10))
+
+        def _c2(ctx: TestContext) -> None:
+            nonlocal c2_ran
+            c2_ran = True
+            self.assertEqual(ctx.rcon("list"), "ok")
+
+        suite_run = run_cases(
+            server,
+            [
+                CaseSpec("VAL-01", "overlong rcon command", _c1),
+                CaseSpec("VAL-02", "subsequent healthy case", _c2),
+            ],
+        )
+        exit_code = determine_exit_code(suite_run.results, suite_run.infra_error)
+
+        self.assertTrue(c2_ran)
+        self.assertIsNone(suite_run.infra_error)
+        self.assertEqual(exit_code, 1)
+        self.assertEqual([r.status for r in suite_run.results], ["ERROR", "PASS"])
+        self.assertEqual(suite_run.results[0].outcome_kind, "error")
+        self.assertEqual(suite_run.results[0].failure_channel, "rcon_validation_error")
+
+        with tempfile.TemporaryDirectory() as td:
+            json_path, _ = write_reports(
+                Path(td),
+                suite_name="validation_error_test",
+                suite_description="validation error test",
+                mc_version="1.21.11",
+                target_repo=_dummy_fingerprint(),
+                tool_repo=_dummy_fingerprint(),
+                results=suite_run.results,
+                manual_only_notes=[],
+                client_backend="disabled",
+                exit_code=exit_code,
+                infra_error=suite_run.infra_error,
+            )
+            payload = json.loads(json_path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["status"], "FAILED")
+            self.assertEqual(payload["exit_code"], 1)
+            self.assertEqual(payload["summary"]["not_run"], 0)
+
+    def test_alive_server_rcon_transport_and_protocol_errors_not_mislabeled_server_exited(self) -> None:
+        for exc_cls, expected_channel in (
+            (RconTransportError, "rcon_transport_error"),
+            (RconProtocolError, "rcon_protocol_error"),
+        ):
+            with self.subTest(channel=expected_channel):
+                server = _FakeServer(_FakeRcon(self._make_healthy_handler()))
+
+                def _fail_case(_ctx: TestContext, _cls=exc_cls) -> None:
+                    raise _cls("simulated rcon infra failure while server stays alive")
+
+                suite_run = run_cases(
+                    server,
+                    [
+                        CaseSpec("INFRA-01", "rcon failure", _fail_case),
+                        CaseSpec("INFRA-02", "should be not run", lambda _ctx: None),
+                    ],
+                )
+                exit_code = determine_exit_code(suite_run.results, suite_run.infra_error)
+
+                self.assertEqual(exit_code, 2)
+                self.assertIsNotNone(suite_run.infra_error)
+                self.assertEqual(suite_run.infra_error["channel"], expected_channel)
+                self.assertTrue(suite_run.infra_error["server_alive"])
+                self.assertEqual([r.status for r in suite_run.results], ["ERROR", "NOT_RUN"])
+                self.assertEqual(suite_run.results[0].failure_channel, expected_channel)
+                self.assertEqual(suite_run.results[1].failure_channel, expected_channel)
+
+    def test_windows_tcp_rst_delayed_exit_race_still_classified_as_server_exited(self) -> None:
+        server = _FakeServer(_FakeRcon(self._make_healthy_handler()))
+
+        def _rst_then_exit(_ctx: TestContext) -> None:
+            # 模拟 Windows 强杀瞬间：先触发 RconTransportError，80ms 后进程句柄才报告退出
+            def _delayed_kill():
+                time.sleep(0.08)
+                server.kill_simulated(rc=4294967295)
+
+            threading.Thread(target=_delayed_kill, daemon=True).start()
+            raise RconTransportError("RCON 读取数据包失败: ConnectionResetError: WinError 10054")
+
+        suite_run = run_cases(
+            server,
+            [
+                CaseSpec("RACE-01", "rst before exit handle", _rst_then_exit),
+                CaseSpec("RACE-02", "remaining case", lambda _ctx: None),
+            ],
+        )
+        self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 2)
+        self.assertEqual(suite_run.results[0].failure_channel, "server_exited")
+        self.assertEqual(suite_run.results[1].status, "NOT_RUN")
+        self.assertFalse(suite_run.infra_error["server_alive"])
+
+    def test_negative_case_never_swallows_rcon_infra_errors_even_if_in_expected_types(self) -> None:
+        for exc_cls, expected_channel in (
+            (RconTransportError, "rcon_transport_error"),
+            (RconProtocolError, "rcon_protocol_error"),
+        ):
+            with self.subTest(exc_cls=exc_cls.__name__):
+                server = _FakeServer(_FakeRcon(self._make_healthy_handler()))
+                cases = [
+                    CaseSpec(
+                        "NEG-INFRA",
+                        "negative case hits rcon infra error",
+                        lambda _ctx, _cls=exc_cls: (_ for _ in ()).throw(_cls("infra broken")),
+                        expect_failure=True,
+                        expected_error_types=(RconError, TimeoutError, AssertionError),
+                    )
+                ]
+                suite_run = run_cases(server, cases)
+                self.assertEqual(suite_run.results[0].status, "ERROR")
+                self.assertEqual(suite_run.results[0].outcome_kind, "infra_error")
+                self.assertEqual(suite_run.results[0].failure_channel, expected_channel)
+                self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 2)
+
+    def test_teardown_scoreboard_and_final_probe_classify_alive_rcon_errors_accurately(self) -> None:
+        # 1) 计分板初始化期间发生 RconProtocolError（服务端存活）
+        class _FailOnScoreboardRcon(_FakeRcon):
+            def command(self, cmd: str, timeout=None) -> str:
+                if cmd.startswith("scoreboard objectives add "):
+                    raise RconProtocolError("bad response id during scoreboard init")
+                return super().command(cmd, timeout=timeout)
+
+        srv_sb = _FakeServer(_FailOnScoreboardRcon(self._make_healthy_handler()))
+        res_sb = run_cases(srv_sb, [CaseSpec("SB-01", "never starts", lambda _ctx: None)])
+        self.assertEqual(determine_exit_code(res_sb.results, res_sb.infra_error), 2)
+        self.assertEqual(res_sb.infra_error["stage"], "scoreboard_init")
+        self.assertEqual(res_sb.infra_error["channel"], "rcon_protocol_error")
+        self.assertTrue(res_sb.infra_error["server_alive"])
+        self.assertEqual(res_sb.results[0].status, "NOT_RUN")
+
+        # 2) teardown 期间发生 RconTransportError（服务端存活）
+        fail_unfreeze = [False]
+        base_handler = self._make_healthy_handler()
+
+        def _teardown_disconnect(cmd: str, wrapped: bool):
+            if fail_unfreeze[0] and cmd == "tick unfreeze":
+                raise RconTransportError("RCON 连接被服务端关闭")
+            return base_handler(cmd, wrapped)
+
+        srv_td = _FakeServer(_FakeRcon(_teardown_disconnect))
+
+        def _arm_teardown(_ctx: TestContext) -> None:
+            fail_unfreeze[0] = True
+
+        res_td = run_cases(
+            srv_td,
+            [
+                CaseSpec("TD-01", "teardown loses rcon", _arm_teardown),
+                CaseSpec("TD-02", "should be not run", lambda _ctx: None),
+            ],
+        )
+        self.assertEqual(determine_exit_code(res_td.results, res_td.infra_error), 2)
+        self.assertEqual(res_td.results[0].status, "ERROR")
+        self.assertEqual(res_td.results[0].failure_channel, "rcon_transport_error")
+        self.assertEqual(res_td.results[1].status, "NOT_RUN")
+        self.assertTrue(res_td.infra_error["server_alive"])
+
+        # 3) 最终存活探针期间发生 RconTransportError（服务端仍存活）-> 不应误报 server_exited
+        gt_calls = [0]
+
+        def _final_probe_rcon_fail(cmd: str, _wrapped: bool):
+            if cmd == "time query gametime":
+                gt_calls[0] += 1
+                if gt_calls[0] >= 3:
+                    raise RconTransportError("RCON 读取数据包失败: TimeoutError: timed out")
+                return (f"The time is {100 + gt_calls[0] * 5}", 1, 100 + gt_calls[0] * 5)
+            return ("ok", 1, 1)
+
+        srv_fp = _FakeServer(_FakeRcon(_final_probe_rcon_fail))
+        res_fp = run_cases(srv_fp, [CaseSpec("FP-01", "final probe rcon timeout", lambda _ctx: None)])
+        self.assertEqual(determine_exit_code(res_fp.results, res_fp.infra_error), 2)
+        self.assertEqual(res_fp.infra_error["channel"], "rcon_transport_error")
+        self.assertEqual(res_fp.infra_error["stage"], "rcon_transport_error_before_summary")
+        self.assertTrue(res_fp.infra_error["server_alive"])
 
 
 if __name__ == "__main__":

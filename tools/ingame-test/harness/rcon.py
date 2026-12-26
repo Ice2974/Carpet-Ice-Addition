@@ -29,7 +29,19 @@ _SECTION_CODE_RE = re.compile(r"§.")
 
 
 class RconError(RuntimeError):
-    """RCON 通信、认证或协议异常。"""
+    """RCON 异常基类（保留既有调用方捕获兼容性）。"""
+
+
+class RconValidationError(RconError):
+    """RCON 本地参数校验异常（如非回环地址、命令超长或含 NUL 字节）；不触碰底层连接。"""
+
+
+class RconTransportError(RconError):
+    """RCON 传输层异常（未连接、连接被关闭、网络断连或套接字超时等基础设施通信故障）。"""
+
+
+class RconProtocolError(RconError):
+    """RCON 协议或认证异常（认证失败、响应包长度非法或响应 ID 失同步等基础设施协议故障）。"""
 
 
 def strip_formatting_codes(text: str) -> str:
@@ -42,8 +54,8 @@ _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 def assert_loopback_host(host: str) -> None:
     """限制 RCON 仅可连接本机回环地址，防止测试工具误连外部或生产服务器。"""
-    if host.strip().lower() not in _LOOPBACK_HOSTS:
-        raise RconError(f"出于隔离安全限制，RCON 仅允许连接本机回环地址，拒绝 host={host!r}")
+    if not isinstance(host, str) or host.strip().lower() not in _LOOPBACK_HOSTS:
+        raise RconValidationError(f"出于隔离安全限制，RCON 仅允许连接本机回环地址，拒绝 host={host!r}")
 
 
 class RconClient:
@@ -61,18 +73,26 @@ class RconClient:
     def connect(self) -> None:
         """建立 TCP 连接并完成 RCON 认证。"""
         self.close()
-        sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
-        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        sock.settimeout(self.timeout)
+        try:
+            sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            sock.settimeout(self.timeout)
+        except OSError as exc:
+            raise RconTransportError(f"无法建立 RCON TCP 连接 ({self.host}:{self.port}): {exc}") from exc
         self._sock = sock
 
-        req_id = self._alloc_id()
-        self._send_packet(req_id, PACKET_TYPE_AUTH, self.password)
-        resp_id, resp_type, _ = self._recv_packet()
+        try:
+            req_id = self._alloc_id()
+            self._send_packet(req_id, PACKET_TYPE_AUTH, self.password)
+            resp_id, resp_type, _ = self._recv_packet()
+        except Exception:
+            self.close()
+            raise
+
         # Minecraft RCON 认证成功返回 (req_id, type=2)，失败返回 (-1, type=2)
         if resp_id == -1 or resp_id != req_id or resp_type != PACKET_TYPE_EXEC:
             self.close()
-            raise RconError(
+            raise RconProtocolError(
                 f"RCON 认证失败: host={self.host}:{self.port}, resp_id={resp_id}, resp_type={resp_type}"
             )
 
@@ -91,15 +111,21 @@ class RconClient:
 
     def command(self, cmd: str, timeout: Optional[float] = None) -> str:
         """同步执行单条服务端命令并返回完整响应文本。"""
-        if self._sock is None:
-            raise RconError("RCON 尚未连接")
+        if not isinstance(cmd, str):
+            raise RconValidationError(f"RCON 命令必须为字符串，实际类型: {type(cmd).__name__}")
 
         normalized = cmd.lstrip("/")
+        if "\x00" in normalized:
+            raise RconValidationError("RCON 命令包含非法 NUL 字节，已拒绝发送")
+
         encoded_len = len(normalized.encode("utf-8"))
         if encoded_len > MAX_COMMAND_UTF8_BYTES:
-            raise RconError(
+            raise RconValidationError(
                 f"RCON 命令超出入站长度限制（{encoded_len} > {MAX_COMMAND_UTF8_BYTES} 字节）: {normalized[:80]}..."
             )
+
+        if self._sock is None:
+            raise RconTransportError("RCON 尚未连接")
 
         old_timeout = self._sock.gettimeout()
         if timeout is not None:
@@ -110,17 +136,20 @@ class RconClient:
             self._send_packet(req_id, PACKET_TYPE_EXEC, normalized)
             resp_id, _, payload = self._recv_packet()
             if resp_id != req_id:
-                raise RconError(f"RCON 响应 ID 不匹配: expected={req_id}, actual={resp_id}")
+                raise RconProtocolError(f"RCON 响应 ID 不匹配: expected={req_id}, actual={resp_id}")
 
             chunks = [payload]
             # 仅当收到满 4096 字符分片时才继续排空后续分片（避免流水线发送触发服务端断链）
             if len(payload) >= RCON_RESPONSE_CHUNK_CHARS:
                 while True:
-                    ready, _, _ = select.select([self._sock], [], [], 0.05)
+                    try:
+                        ready, _, _ = select.select([self._sock], [], [], 0.05)
+                    except OSError as exc:
+                        raise RconTransportError(f"RCON 轮询多包响应失败: {exc}") from exc
                     if ready:
                         next_id, _, next_payload = self._recv_packet()
                         if next_id != req_id:
-                            raise RconError(
+                            raise RconProtocolError(
                                 f"RCON 多包续片 ID 不匹配: expected={req_id}, actual={next_id}"
                             )
                         chunks.append(next_payload)
@@ -136,12 +165,19 @@ class RconClient:
                                 break
                             if sid == req_id:
                                 chunks.append(spayload)
+                            else:
+                                raise RconProtocolError(
+                                    f"RCON 哨兵排空收到意外响应 ID: expected={req_id} 或 {sentinel_id}, actual={sid}"
+                                )
                         break
 
             return "".join(chunks)
         finally:
             if self._sock is not None and timeout is not None:
-                self._sock.settimeout(old_timeout)
+                try:
+                    self._sock.settimeout(old_timeout)
+                except OSError:
+                    pass
 
     def _alloc_id(self) -> int:
         req_id = self._next_id
@@ -154,15 +190,21 @@ class RconClient:
         # 包体 = request_id(4) + type(4) + payload + \x00\x00(2)
         packet_len = 4 + 4 + len(body) + 2
         frame = struct.pack("<iii", packet_len, req_id, packet_type) + body + b"\x00\x00"
-        self._sock.sendall(frame)
+        try:
+            self._sock.sendall(frame)
+        except OSError as exc:
+            raise RconTransportError(f"RCON 发送数据包失败: {type(exc).__name__}: {exc}") from exc
 
     def _recv_exact(self, size: int) -> bytes:
         assert self._sock is not None
         buf = bytearray()
         while len(buf) < size:
-            chunk = self._sock.recv(size - len(buf))
+            try:
+                chunk = self._sock.recv(size - len(buf))
+            except OSError as exc:
+                raise RconTransportError(f"RCON 读取数据包失败: {type(exc).__name__}: {exc}") from exc
             if not chunk:
-                raise RconError("RCON 连接被服务端关闭")
+                raise RconTransportError("RCON 连接被服务端关闭")
             buf.extend(chunk)
         return bytes(buf)
 
@@ -170,7 +212,7 @@ class RconClient:
         header = self._recv_exact(4)
         (packet_len,) = struct.unpack("<i", header)
         if packet_len < 10 or packet_len > 1024 * 1024:
-            raise RconError(f"非法的 RCON 响应包长度: {packet_len}")
+            raise RconProtocolError(f"非法的 RCON 响应包长度: {packet_len}")
         data = self._recv_exact(packet_len)
         req_id, packet_type = struct.unpack("<ii", data[:8])
         # 末尾保留两个 NUL 字节

@@ -160,6 +160,8 @@ def write_reports(
                 f"- **原因**：{infra_error.get('message', '')}",
             ]
         )
+        if infra_error.get("server_alive") is not None:
+            md_lines.append(f"- **服务端存活状态**：`{infra_error.get('server_alive')}`")
         if infra_error.get("server_exit_code") is not None:
             md_lines.append(f"- **服务端退出码**：`{infra_error.get('server_exit_code')}`")
         infra_logs = infra_error.get("recent_server_logs") or []

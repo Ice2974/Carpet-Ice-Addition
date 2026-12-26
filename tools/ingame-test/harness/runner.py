@@ -19,7 +19,12 @@ from .assertions import (
     exec_with_brigadier,
     read_world_json,
 )
-from .rcon import RconError, strip_formatting_codes
+from .rcon import (
+    RconProtocolError,
+    RconTransportError,
+    RconValidationError,
+    strip_formatting_codes,
+)
 from .server import ManagedServer
 from .ticks import frozen_ticks, query_gametime, step_ticks, wait_ticks
 
@@ -66,6 +71,9 @@ class SuiteRunResult:
     infra_error: Optional[dict[str, Any]] = None
 
 
+_INFRA_CHANNELS = frozenset({"server_exited", "rcon_transport_error", "rcon_protocol_error"})
+
+
 def determine_exit_code(
     results: list[CaseResult],
     infra_error: Optional[dict[str, Any]] = None,
@@ -74,7 +82,7 @@ def determine_exit_code(
     if infra_error is not None:
         return 2
     for r in results:
-        if r.outcome_kind == "infra_error" or r.failure_channel == "server_exited" or r.status == "NOT_RUN":
+        if r.outcome_kind == "infra_error" or r.failure_channel in _INFRA_CHANNELS or r.status == "NOT_RUN":
             return 2
     for r in results:
         if r.status in ("FAIL", "ERROR"):
@@ -404,87 +412,89 @@ class TestContext:
     # ---- 用例后隔离清理 ----
 
     def teardown(self) -> None:
-        """尽力清理本用例产生的全部状态，避免用例间污染。"""
-        try:
-            self.server.rcon.command("tick unfreeze")
-        except Exception:
-            pass
+        """尽力清理本用例产生的全部状态，避免用例间污染。
+
+        若清理期间遇到 RCON 传输或协议类基础设施异常，确保先断开客户端后再向上抛出，
+        避免基础设施故障在清理阶段被静默吞掉。
+        """
+        infra_exc: Optional[BaseException] = None
+
+        def _best_effort_rcon(cmd: str) -> None:
+            nonlocal infra_exc
+            if infra_exc is not None:
+                return
+            try:
+                self.server.rcon.command(cmd)
+            except _RCON_INFRA_EXCEPTIONS as exc:
+                infra_exc = exc
+            except Exception:
+                pass
+
+        _best_effort_rcon("tick unfreeze")
 
         # 清理全部在线玩家及假人的 logger 订阅
         for client in list(self._connected_players):
-            try:
-                self.server.rcon.command(f"log clear {client.username}")
-            except Exception:
-                pass
+            _best_effort_rcon(f"log clear {client.username}")
             if client.username in self._op_players:
-                try:
-                    self.server.rcon.command(f"deop {client.username}")
-                except Exception:
-                    pass
+                _best_effort_rcon(f"deop {client.username}")
         self._disconnect_all_players()
         self._op_players.clear()
 
         for bot in list(self._spawned_bots):
-            try:
-                self.server.rcon.command(f"log clear {bot}")
-            except Exception:
-                pass
-            try:
-                self.server.rcon.command(f"player {bot} kill")
-            except Exception:
-                pass
+            _best_effort_rcon(f"log clear {bot}")
+            _best_effort_rcon(f"player {bot} kill")
         self._spawned_bots.clear()
 
         # 还原 Carpet 规则（确保 commandMachineStatus 可用于后续删除记录）
         for rule, restore_val in self._changed_carpet_rules.items():
-            try:
-                self.server.rcon.command(f"carpet {rule} {restore_val}")
-            except Exception:
-                pass
+            _best_effort_rcon(f"carpet {rule} {restore_val}")
         self._changed_carpet_rules.clear()
 
         # 删除本用例登记的机器（并兜底读取磁盘 JSON 清除重命名后的残留记录）
         for name in list(self._registered_machines):
-            try:
-                self.server.rcon.command(f'machineStatus remove "{name}"')
-            except Exception:
-                pass
+            _best_effort_rcon(f'machineStatus remove "{name}"')
         self._registered_machines.clear()
 
-        try:
-            data = self.read_world_json("carpet-ice-addition/machine_status.json")
-            for item in data.get("machines", []):
-                mname = item.get("name")
-                if mname:
-                    self.server.rcon.command(f'machineStatus remove "{mname}"')
-        except Exception:
-            pass
+        if infra_exc is None:
+            try:
+                data = self.read_world_json("carpet-ice-addition/machine_status.json")
+                for item in data.get("machines", []):
+                    mname = item.get("name")
+                    if mname:
+                        _best_effort_rcon(f'machineStatus remove "{mname}"')
+            except Exception:
+                pass
 
         # 清理触及的方块区域（避免残留红石/活塞干扰）
         for dim, p1, p2 in reversed(self._touched_regions):
             min_x, max_x = min(p1.x, p2.x), max(p1.x, p2.x)
             min_y, max_y = min(p1.y, p2.y), max(p1.y, p2.y)
             min_z, max_z = min(p1.z, p2.z), max(p1.z, p2.z)
-            try:
-                self.server.rcon.command(
-                    f"execute in {dim} run fill {min_x} {min_y} {min_z} {max_x} {max_y} {max_z} minecraft:air"
-                )
-            except Exception:
-                pass
+            _best_effort_rcon(
+                f"execute in {dim} run fill {min_x} {min_y} {min_z} {max_x} {max_y} {max_z} minecraft:air"
+            )
         self._touched_regions.clear()
 
         for dim in list(self._forceload_dims):
-            try:
-                self.server.rcon.command(f"execute in {dim} run forceload remove all")
-            except Exception:
-                pass
+            _best_effort_rcon(f"execute in {dim} run forceload remove all")
         self._forceload_dims.clear()
         self._forceloaded_chunks.clear()
 
-        try:
-            wait_ticks(self.server.rcon, 2, timeout=5.0)
-        except Exception:
-            pass
+        if infra_exc is None:
+            try:
+                wait_ticks(self.server.rcon, 2, timeout=5.0)
+            except _RCON_INFRA_EXCEPTIONS as exc:
+                infra_exc = exc
+            except Exception:
+                pass
+
+        if infra_exc is not None:
+            raise infra_exc
+
+
+_RCON_TRANSPORT_EXCEPTIONS = (RconTransportError, ConnectionError, BrokenPipeError)
+_RCON_PROTOCOL_EXCEPTIONS = (RconProtocolError,)
+_RCON_INFRA_EXCEPTIONS = (*_RCON_TRANSPORT_EXCEPTIONS, *_RCON_PROTOCOL_EXCEPTIONS)
 
 
 def _confirm_server_alive(server: ManagedServer, *, grace_sec: float = 0.0) -> bool:
@@ -501,11 +511,72 @@ def _confirm_server_alive(server: ManagedServer, *, grace_sec: float = 0.0) -> b
     return server.is_alive()
 
 
-def _is_transport_disconnect_error(exc: BaseException) -> bool:
-    return isinstance(exc, (ConnectionError, BrokenPipeError, RconError))
+def _is_rcon_transport_error(exc: BaseException) -> bool:
+    return isinstance(exc, _RCON_TRANSPORT_EXCEPTIONS)
 
 
-def _make_not_run_result(spec: CaseSpec, reason: str, exit_code: Optional[int]) -> CaseResult:
+def _is_rcon_protocol_error(exc: BaseException) -> bool:
+    return isinstance(exc, _RCON_PROTOCOL_EXCEPTIONS)
+
+
+def _is_rcon_infra_error(exc: BaseException) -> bool:
+    return isinstance(exc, _RCON_INFRA_EXCEPTIONS)
+
+
+def _classify_infra_failure(
+    server: ManagedServer,
+    exc: Optional[BaseException],
+    *,
+    context_label: str,
+    transport_grace_sec: float = 0.6,
+    default_grace_sec: float = 0.0,
+) -> Optional[tuple[str, str, dict[str, Any]]]:
+    """统一识别基础设施故障并返回 (channel, message, details)；非基础设施故障返回 None。
+
+    语义约定：
+    - 仅当确认服务端进程已退出时，channel 才标记为 server_exited；
+    - 服务端仍存活但发生 RCON 传输异常时，channel 标记为 rcon_transport_error；
+    - 服务端仍存活但发生 RCON 协议/认证异常时，channel 标记为 rcon_protocol_error；
+    - RconValidationError 等本地参数校验异常绝不视为基础设施故障。
+    """
+    is_transport = exc is not None and _is_rcon_transport_error(exc)
+    is_protocol = exc is not None and _is_rcon_protocol_error(exc)
+    grace = transport_grace_sec if is_transport else default_grace_sec
+
+    if not _confirm_server_alive(server, grace_sec=grace):
+        rc = server.exit_code()
+        suffix = f": {type(exc).__name__}: {exc}" if exc is not None else ""
+        return (
+            "server_exited",
+            f"无头服务端在{context_label}异常退出（exit={rc}）{suffix}",
+            {"server_alive": False, "server_exit_code": rc},
+        )
+
+    if is_protocol:
+        return (
+            "rcon_protocol_error",
+            f"RCON 协议故障（服务端仍存活，{context_label}）: {type(exc).__name__}: {exc}",
+            {"server_alive": True, "server_exit_code": None, "error_type": type(exc).__name__},
+        )
+
+    if is_transport:
+        return (
+            "rcon_transport_error",
+            f"RCON 通信故障（服务端仍存活，{context_label}）: {type(exc).__name__}: {exc}",
+            {"server_alive": True, "server_exit_code": None, "error_type": type(exc).__name__},
+        )
+
+    return None
+
+
+def _make_not_run_result(
+    spec: CaseSpec,
+    reason: str,
+    *,
+    failure_channel: str,
+    server_exit_code: Optional[int],
+    server_alive: bool,
+) -> CaseResult:
     return CaseResult(
         case_id=spec.case_id,
         title=spec.title,
@@ -515,8 +586,8 @@ def _make_not_run_result(spec: CaseSpec, reason: str, exit_code: Optional[int]) 
         expect_failure=spec.expect_failure,
         tags=list(spec.tags),
         message=reason,
-        failure_channel="server_exited",
-        failure_details={"server_exit_code": exit_code},
+        failure_channel=failure_channel,
+        failure_details={"server_alive": server_alive, "server_exit_code": server_exit_code},
     )
 
 
@@ -524,10 +595,19 @@ def _record_remaining_not_run(
     results: list[CaseResult],
     remaining_cases: list[CaseSpec],
     reason: str,
+    *,
+    failure_channel: str,
     server_exit_code: Optional[int],
+    server_alive: bool,
 ) -> None:
     for spec in remaining_cases:
-        res = _make_not_run_result(spec, reason, server_exit_code)
+        res = _make_not_run_result(
+            spec,
+            reason,
+            failure_channel=failure_channel,
+            server_exit_code=server_exit_code,
+            server_alive=server_alive,
+        )
         results.append(res)
         print(f"[NOT_RUN] {spec.case_id} (0.00s) {spec.title} — {reason}", flush=True)
 
@@ -549,25 +629,54 @@ def run_cases(
             "stage": "server_exited_before_suite",
             "channel": "server_exited",
             "message": err_msg,
+            "server_alive": False,
             "server_exit_code": rc,
             "recent_server_logs": server.tail_logs(40),
         }
-        _record_remaining_not_run(results, cases, err_msg, rc)
+        _record_remaining_not_run(
+            results,
+            cases,
+            err_msg,
+            failure_channel="server_exited",
+            server_exit_code=rc,
+            server_alive=False,
+        )
         return SuiteRunResult(results=results, infra_error=infra_error)
 
     try:
         ensure_scoreboard(server.rcon)
     except Exception as exc:
-        rc = server.exit_code()
-        err_msg = f"初始化测试计分板失败（server_alive={server.is_alive()}, exit={rc}）: {type(exc).__name__}: {exc}"
+        classified = _classify_infra_failure(
+            server,
+            exc,
+            context_label="初始化测试计分板期间",
+            default_grace_sec=0.1,
+        )
+        if classified is not None:
+            ch, err_msg, details = classified
+            alive = bool(details.get("server_alive", False))
+            rc = details.get("server_exit_code")
+        else:
+            alive = server.is_alive()
+            rc = server.exit_code()
+            ch = "server_exited" if not alive else "rcon_protocol_error"
+            err_msg = f"初始化测试计分板失败（server_alive={alive}, exit={rc}）: {type(exc).__name__}: {exc}"
         infra_error = {
             "stage": "scoreboard_init",
-            "channel": "server_exited" if not server.is_alive() else "infra_error",
+            "channel": ch,
             "message": err_msg,
+            "server_alive": alive,
             "server_exit_code": rc,
             "recent_server_logs": server.tail_logs(40),
         }
-        _record_remaining_not_run(results, cases, err_msg, rc)
+        _record_remaining_not_run(
+            results,
+            cases,
+            err_msg,
+            failure_channel=ch,
+            server_exit_code=rc,
+            server_alive=alive,
+        )
         return SuiteRunResult(results=results, infra_error=infra_error)
 
     for idx, spec in enumerate(cases):
@@ -578,10 +687,18 @@ def run_cases(
                 "stage": "server_exited_before_case",
                 "channel": "server_exited",
                 "message": err_msg,
+                "server_alive": False,
                 "server_exit_code": rc,
                 "recent_server_logs": server.tail_logs(40),
             }
-            _record_remaining_not_run(results, cases[idx:], err_msg, rc)
+            _record_remaining_not_run(
+                results,
+                cases[idx:],
+                err_msg,
+                failure_channel="server_exited",
+                server_exit_code=rc,
+                server_alive=False,
+            )
             break
 
         ctx = TestContext(server, case_index=idx, player_factory=player_factory)
@@ -600,8 +717,8 @@ def run_cases(
                 status = "ERROR"
                 outcome_kind = "infra_error"
                 failure_channel = "server_exited"
-                failure_details = {"server_exit_code": rc}
-                message = f"服务端在用例 {spec.case_id} 执行结束前异常退出（exit={rc}）"
+                failure_details = {"server_alive": False, "server_exit_code": rc}
+                message = f"无头服务端在用例 {spec.case_id} 执行结束前异常退出（exit={rc}）"
             elif spec.expect_failure:
                 status = "FAIL"
                 outcome_kind = "negative_false_pass"
@@ -611,14 +728,19 @@ def run_cases(
                 # 正常用例默认额外检查增量服务端日志无新增异常
                 ctx.assert_no_server_errors()
         except spec.expected_error_types as exc:
-            grace = 0.5 if _is_transport_disconnect_error(exc) else 0.0
-            if not _confirm_server_alive(server, grace_sec=grace):
-                rc = server.exit_code()
+            # 基础设施故障（服务端退出或 RCON 传输/协议异常）绝不允许被反向用例吞掉为 PASS:NEG
+            classified = _classify_infra_failure(
+                server,
+                exc,
+                context_label=f"用例 {spec.case_id} 执行期间",
+            )
+            if classified is not None:
+                ch, msg, details = classified
                 status = "ERROR"
                 outcome_kind = "infra_error"
-                failure_channel = "server_exited"
-                failure_details = {"server_exit_code": rc}
-                message = f"服务端在用例 {spec.case_id} 执行期间异常退出（exit={rc}）: {type(exc).__name__}: {exc}"
+                failure_channel = ch
+                failure_details = details
+                message = msg
                 tb_text = traceback.format_exc()
             elif spec.expect_failure:
                 if spec.expected_error_substring and spec.expected_error_substring not in str(exc):
@@ -643,36 +765,59 @@ def run_cases(
                 tb_text = traceback.format_exc()
         except Exception as exc:
             status = "ERROR"
-            grace = 0.6 if _is_transport_disconnect_error(exc) else 0.1
-            if not _confirm_server_alive(server, grace_sec=grace):
-                rc = server.exit_code()
-                outcome_kind = "infra_error"
-                failure_channel = "server_exited"
-                failure_details = {"server_exit_code": rc}
-                message = f"服务端运行期间异常退出（exit={rc}）: {type(exc).__name__}: {exc}"
-            elif _is_transport_disconnect_error(exc):
-                outcome_kind = "infra_error"
-                failure_channel = "server_exited"
-                failure_details = {"server_exit_code": server.exit_code()}
-                message = f"服务端 RCON 通道异常断开: {type(exc).__name__}: {exc}"
+            if isinstance(exc, RconValidationError):
+                # 本地参数校验错误（如命令超长）：仅在服务端确实已退出时才按崩溃归类，否则归为用例级错误
+                if not server.is_alive():
+                    rc = server.exit_code()
+                    outcome_kind = "infra_error"
+                    failure_channel = "server_exited"
+                    failure_details = {"server_alive": False, "server_exit_code": rc}
+                    message = f"无头服务端在用例 {spec.case_id} 执行期间异常退出（exit={rc}）: {type(exc).__name__}: {exc}"
+                else:
+                    outcome_kind = "error"
+                    failure_channel = "rcon_validation_error"
+                    failure_details = {"error_type": type(exc).__name__}
+                    message = f"{type(exc).__name__}: {exc}"
             else:
-                outcome_kind = "error"
-                failure_channel = "unexpected_exception"
-                message = f"{type(exc).__name__}: {exc}"
+                classified = _classify_infra_failure(
+                    server,
+                    exc,
+                    context_label=f"用例 {spec.case_id} 执行期间",
+                    default_grace_sec=0.1,
+                )
+                if classified is not None:
+                    ch, msg, details = classified
+                    outcome_kind = "infra_error"
+                    failure_channel = ch
+                    failure_details = details
+                    message = msg
+                else:
+                    outcome_kind = "error"
+                    failure_channel = "unexpected_exception"
+                    message = f"{type(exc).__name__}: {exc}"
             tb_text = traceback.format_exc()
         finally:
             player_snapshots = ctx.collect_player_snapshots()
-            if server.is_alive():
+            if outcome_kind == "infra_error" or not server.is_alive():
+                # 基础设施已故障时不向已损坏通道继续发送清理命令，但仍须释放本地无头客户端连接
+                ctx._disconnect_all_players()
+            else:
                 try:
                     ctx.teardown()
                 except Exception as cleanup_exc:
-                    if not server.is_alive():
-                        rc = server.exit_code()
+                    classified = _classify_infra_failure(
+                        server,
+                        cleanup_exc,
+                        context_label=f"用例 {spec.case_id} 清理期间",
+                        default_grace_sec=0.1,
+                    )
+                    if classified is not None:
+                        ch, msg, details = classified
                         status = "ERROR"
                         outcome_kind = "infra_error"
-                        failure_channel = "server_exited"
-                        failure_details = {"server_exit_code": rc}
-                        message = f"服务端在用例 {spec.case_id} 清理期间异常退出（exit={rc}）: {cleanup_exc}"
+                        failure_channel = ch
+                        failure_details = details
+                        message = msg
                         tb_text = traceback.format_exc()
                     elif status == "PASS":
                         status = "ERROR"
@@ -680,8 +825,6 @@ def run_cases(
                         failure_channel = "teardown_error"
                         message = f"用例清理失败: {cleanup_exc}"
                         tb_text = traceback.format_exc()
-            else:
-                ctx._disconnect_all_players()
 
             # 用例及清理结束后再次校验服务端存活，防止最后一个操作或清理期间静默崩溃
             if not server.is_alive() and failure_channel != "server_exited":
@@ -689,8 +832,8 @@ def run_cases(
                 status = "ERROR"
                 outcome_kind = "infra_error"
                 failure_channel = "server_exited"
-                failure_details = {"server_exit_code": rc}
-                message = f"服务端在用例 {spec.case_id} 结束/清理阶段异常退出（exit={rc}）"
+                failure_details = {"server_alive": False, "server_exit_code": rc}
+                message = f"无头服务端在用例 {spec.case_id} 结束/清理阶段异常退出（exit={rc}）"
 
             recent_logs = server.logs_since(ctx.log_mark)[-40:]
             if status != "PASS" and failure_channel == "server_log" and not recent_logs:
@@ -725,48 +868,81 @@ def run_cases(
         extra = f" — {message}" if message else ""
         print(f"[{badge}] {spec.case_id} ({duration:.2f}s) {spec.title}{extra}", flush=True)
 
-        if failure_channel == "server_exited" or not server.is_alive():
+        if outcome_kind == "infra_error" or not server.is_alive():
+            alive = server.is_alive()
             rc = server.exit_code()
+            ch = "server_exited" if not alive else (failure_channel or "rcon_transport_error")
+            stage_map = {
+                "server_exited": "server_exited_during_case",
+                "rcon_transport_error": "rcon_transport_during_case",
+                "rcon_protocol_error": "rcon_protocol_during_case",
+            }
             infra_error = {
-                "stage": "server_exited_during_case",
-                "channel": "server_exited",
+                "stage": stage_map.get(ch, "infra_error_during_case"),
+                "channel": ch,
                 "case_id": spec.case_id,
-                "message": message or f"服务端在用例 {spec.case_id} 期间异常退出（exit={rc}）",
+                "message": message or f"用例 {spec.case_id} 期间发生基础设施故障（channel={ch}）",
+                "server_alive": alive,
                 "server_exit_code": rc,
                 "recent_server_logs": server.tail_logs(40),
             }
             if idx + 1 < len(cases):
-                not_run_msg = f"因无头服务端在用例 {spec.case_id} 期间异常退出（exit={rc}），本用例未执行"
-                _record_remaining_not_run(results, cases[idx + 1 :], not_run_msg, rc)
+                if ch == "server_exited":
+                    not_run_msg = f"因无头服务端在用例 {spec.case_id} 期间异常退出（exit={rc}），本用例未执行"
+                else:
+                    not_run_msg = f"因用例 {spec.case_id} 期间发生 RCON 基础设施故障（{ch}），本用例未执行"
+                _record_remaining_not_run(
+                    results,
+                    cases[idx + 1 :],
+                    not_run_msg,
+                    failure_channel=ch,
+                    server_exit_code=rc,
+                    server_alive=alive,
+                )
             break
 
-    # 最终汇总前执行一次服务端存活与 RCON 探针检查，避免最后一个用例附近发生崩溃被漏检
+    # 最终汇总前执行一次服务端存活与 RCON 探针检查，避免最后一个用例附近发生崩溃或断连被漏检
     if infra_error is None:
-        final_crash_reason: Optional[str] = None
+        final_channel: Optional[str] = None
+        final_stage: Optional[str] = None
+        final_reason: Optional[str] = None
         if not server.is_alive():
-            final_crash_reason = f"无头服务端在最终汇总前异常退出（exit={server.exit_code()}）"
+            final_channel = "server_exited"
+            final_stage = "server_exited_before_summary"
+            final_reason = f"无头服务端在最终汇总前异常退出（exit={server.exit_code()}）"
         else:
             try:
                 query_gametime(server.rcon)
             except Exception as exc:
-                if not server.is_alive():
-                    final_crash_reason = (
-                        f"无头服务端在最终汇总前存活探针期间异常退出（exit={server.exit_code()}）: "
-                        f"{type(exc).__name__}: {exc}"
-                    )
+                classified = _classify_infra_failure(
+                    server,
+                    exc,
+                    context_label="最终汇总前存活探针期间",
+                    default_grace_sec=0.1,
+                )
+                if classified is not None:
+                    final_channel, final_reason, _ = classified
                 else:
-                    final_crash_reason = (
-                        f"无头服务端在最终汇总前 RCON 存活探针失败: {type(exc).__name__}: {exc}"
+                    final_channel = "rcon_protocol_error"
+                    final_reason = (
+                        f"最终汇总前 RCON 存活探针响应异常（服务端仍存活）: {type(exc).__name__}: {exc}"
                     )
-        if final_crash_reason is not None:
+                final_stage = (
+                    "server_exited_before_summary"
+                    if final_channel == "server_exited"
+                    else f"{final_channel}_before_summary"
+                )
+        if final_reason is not None and final_channel is not None and final_stage is not None:
+            alive = server.is_alive()
             rc = server.exit_code()
             infra_error = {
-                "stage": "server_exited_before_summary",
-                "channel": "server_exited",
-                "message": final_crash_reason,
+                "stage": final_stage,
+                "channel": final_channel,
+                "message": final_reason,
+                "server_alive": alive,
                 "server_exit_code": rc,
                 "recent_server_logs": server.tail_logs(40),
             }
-            print(f"[ERROR] 最终存活检查失败 — {final_crash_reason}", flush=True)
+            print(f"[ERROR] 最终存活检查失败 — {final_reason}", flush=True)
 
     return SuiteRunResult(results=results, infra_error=infra_error)
