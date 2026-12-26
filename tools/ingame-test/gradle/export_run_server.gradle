@@ -1,0 +1,110 @@
+// 只读 Gradle init script：通过 --init-script 传入，零改动仓库任何构建脚本。
+// 负责在目标版本子项目上注册临时任务 exportRunServerSpec，导出已有 Loom runServer
+// 任务的精确 JVM 启动参数（javaExecutable、mainClass、classpath、jvmArgs、args）至 JSON 文件。
+
+import groovy.json.JsonOutput
+import org.gradle.api.tasks.JavaExec
+
+gradle.projectsEvaluated { g ->
+    def outPathProp = g.startParameter.projectProperties['ciaExportSpecOutput']
+    def targetProjectProp = g.startParameter.projectProperties['ciaExportTargetProject']
+    if (!outPathProp || !targetProjectProp) {
+        return
+    }
+
+    def targetProject = g.rootProject.findProject(targetProjectProp.toString())
+    if (targetProject == null) {
+        throw new GradleException("未找到目标平台子项目: ${targetProjectProp}")
+    }
+
+    targetProject.tasks.register('exportRunServerSpec') {
+        group = 'verification'
+        description = '导出 Loom runServer 启动规格至指定 JSON 文件（供外部测试运行器只读消费）'
+
+        // 确保编译、资源处理（含 Mixin 配置生成）与 Loom 启动配置均已就绪
+        dependsOn targetProject.tasks.named('compileJava')
+        dependsOn targetProject.tasks.named('processResources')
+        if (targetProject.tasks.findByName('configureLaunch') != null) {
+            dependsOn targetProject.tasks.named('configureLaunch')
+        }
+
+        doLast {
+            def runServerTask = targetProject.tasks.findByName('runServer')
+            if (runServerTask == null) {
+                throw new GradleException("平台 ${targetProject.path} 不存在 runServer 任务")
+            }
+
+            // 兼容 Loom RunGameTask（继承自 JavaExec）的参数提取方式
+            def javaExec = runServerTask as JavaExec
+            String javaExecutable = null
+            if (javaExec.javaLauncher.isPresent()) {
+                javaExecutable = javaExec.javaLauncher.get().executablePath.asFile.absolutePath
+            } else {
+                javaExecutable = javaExec.executable
+            }
+
+            def jvmArgsList = []
+            if (javaExec.jvmArgs != null) {
+                jvmArgsList.addAll(javaExec.jvmArgs.collect { it.toString() })
+            }
+            if (javaExec.jvmArgumentProviders != null) {
+                javaExec.jvmArgumentProviders.each { provider ->
+                    def provided = provider.asArguments()
+                    if (provided != null) {
+                        jvmArgsList.addAll(provided.collect { it.toString() })
+                    }
+                }
+            }
+
+            def argsList = []
+            if (javaExec.args != null) {
+                argsList.addAll(javaExec.args.collect { it.toString() })
+            }
+            if (javaExec.argumentProviders != null) {
+                javaExec.argumentProviders.each { provider ->
+                    def provided = provider.asArguments()
+                    if (provided != null) {
+                        argsList.addAll(provided.collect { it.toString() })
+                    }
+                }
+            }
+
+            def classpathList = javaExec.classpath.files.collect { it.absolutePath }
+            def mainClassName = javaExec.mainClass.orNull
+
+            // 若 RunGameTask 将部分配置放在 Loom RunConfig 中而延迟至 exec() 装配，补齐基础回退信息
+            def loomExt = targetProject.extensions.findByName('loom')
+            def serverRunConfig = null
+            if (loomExt != null && loomExt.hasProperty('runConfigs')) {
+                serverRunConfig = loomExt.runConfigs.findByName('server')
+            }
+            if ((mainClassName == null || mainClassName.isEmpty()) && serverRunConfig != null && serverRunConfig.hasProperty('mainClass')) {
+                mainClassName = serverRunConfig.mainClass?.toString()
+            }
+
+            // 读取 Loom 生成的 launch.cfg 路径（若存在）供诊断参考
+            def launchCfgFile = new File(targetProject.projectDir, '.gradle/loom-cache/launch.cfg')
+
+            def spec = [
+                    projectPath   : targetProject.path,
+                    mcVersion     : targetProject.name,
+                    projectDir    : targetProject.projectDir.absolutePath,
+                    javaExecutable: javaExecutable,
+                    mainClass     : mainClassName,
+                    jvmArgs       : jvmArgsList,
+                    args          : argsList,
+                    classpath     : classpathList,
+                    launchCfgPath : launchCfgFile.isFile() ? launchCfgFile.absolutePath : null,
+                    loomRunConfig : serverRunConfig == null ? null : [
+                            vmArgs       : serverRunConfig.vmArgs.collect { it.toString() },
+                            programArgs  : serverRunConfig.programArgs.collect { it.toString() },
+                            environment  : serverRunConfig.environment?.toString()
+                    ]
+            ]
+
+            def outFile = new File(outPathProp.toString())
+            outFile.parentFile.mkdirs()
+            outFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(spec)) + '\n', 'UTF-8')
+        }
+    }
+}
