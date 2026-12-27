@@ -61,7 +61,7 @@ from harness.server import (
     safe_remove_owned_dir,
     validate_mc_version,
 )
-from suites import core_smoke, f21, machine_status_logger
+from suites import core_smoke, machine_status_logger, survival_protection
 
 
 def _dummy_fingerprint(path: str = "/dummy/repo") -> RepoFingerprint:
@@ -220,11 +220,11 @@ class _FakePlayer:
 
 
 # =====================================================================
-# 1. P1：版本校验、路径越界与安全删除保护
+# 1. 版本校验、路径越界与安全删除保护
 # =====================================================================
 
 
-class TestP1PathSafetyAndDeletionProtection(unittest.TestCase):
+class TestPathSafetyAndDeletionProtection(unittest.TestCase):
     def test_validate_mc_version_rejects_traversal_and_unlisted(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "fake-repo"
@@ -376,11 +376,11 @@ class TestP1PathSafetyAndDeletionProtection(unittest.TestCase):
 
 
 # =====================================================================
-# 2. P2：同秒并发目录隔离与共享 node-deps 安装锁
+# 2. 同秒并发目录隔离与共享 node-deps 安装锁
 # =====================================================================
 
 
-class TestP2ConcurrencyIsolation(unittest.TestCase):
+class TestConcurrencyIsolation(unittest.TestCase):
     def test_same_second_concurrent_run_dirs_are_unique(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             tmp_root = Path(td) / "tmp"
@@ -433,11 +433,11 @@ class TestP2ConcurrencyIsolation(unittest.TestCase):
 
 
 # =====================================================================
-# 3. P2：启动阶段与重启阶段异常日志检测
+# 3. 启动阶段与重启阶段异常日志检测
 # =====================================================================
 
 
-class TestP2StartupAndRestartLogs(unittest.TestCase):
+class TestStartupAndRestartLogs(unittest.TestCase):
     def test_smoke01_detects_startup_stage_error_logs(self) -> None:
         def _handler(cmd: str, _wrapped: bool):
             if cmd == "carpet commandMachineStatus":
@@ -486,11 +486,11 @@ class TestP2StartupAndRestartLogs(unittest.TestCase):
 
 
 # =====================================================================
-# 4. P2：Brigadier 合法零返回值 vs 命令失败零返回值
+# 4. Brigadier 合法零返回值 vs 命令失败零返回值
 # =====================================================================
 
 
-class TestP2BrigadierZeroSemantics(unittest.TestCase):
+class TestBrigadierZeroSemantics(unittest.TestCase):
     def test_valid_empty_list_passes_while_failed_zero_fails(self) -> None:
         # 1) 合法空列表：success=1, result=0 -> SMOKE-01 应通过
         def _ok_empty(cmd: str, _wrapped: bool):
@@ -519,11 +519,11 @@ class TestP2BrigadierZeroSemantics(unittest.TestCase):
 
 
 # =====================================================================
-# 5. P2：MS-04 权限测试加强（防空响应与规则未生效假阳性）
+# 5. MS-04 权限测试加强（防空响应与规则未生效假阳性）
 # =====================================================================
 
 
-class TestP2Ms04PermissionStrength(unittest.TestCase):
+class TestMs04PermissionStrength(unittest.TestCase):
     def _run_ms04_with_behavior(
         self,
         *,
@@ -612,11 +612,11 @@ class TestP2Ms04PermissionStrength(unittest.TestCase):
 
 
 # =====================================================================
-# 6. P2：退出码语义、服务端崩溃检测与未执行用例报告
+# 6. 退出码语义、服务端崩溃检测与未执行用例报告
 # =====================================================================
 
 
-class TestP2ExitCodesAndServerCrashHandling(unittest.TestCase):
+class TestExitCodesAndServerCrashHandling(unittest.TestCase):
     def _make_rcon_handler(self):
         tick_counter = [100]
 
@@ -749,7 +749,7 @@ class TestP2ExitCodesAndServerCrashHandling(unittest.TestCase):
 
 
 # =====================================================================
-# 7. P2（二轮审查）：RCON 异常细分、1440/1441 字节边界与基础设施分类
+# 7. RCON 异常细分、1440/1441 字节边界与基础设施分类
 # =====================================================================
 
 
@@ -837,7 +837,7 @@ class _MiniLoopbackRconServer:
         self._thread.join(timeout=2.0)
 
 
-class TestP2RconExceptionTaxonomyAndClassification(unittest.TestCase):
+class TestRconExceptionTaxonomyAndClassification(unittest.TestCase):
     def test_exception_hierarchy_and_loopback_validation(self) -> None:
         self.assertTrue(issubclass(RconValidationError, RconError))
         self.assertTrue(issubclass(RconTransportError, RconError))
@@ -1662,10 +1662,10 @@ class TestLaunchSpecReuse(unittest.TestCase):
             self.assertIn("carpet-26.4.1.jar", md_text)
 
 
-class TestP2F21CleanupVerification(unittest.TestCase):
-    """校验 F21-03 的 finally 清理读回断言不会静默吞掉 gamerule pvp 恢复失败。"""
+class TestTamedMobPvpCleanup(unittest.TestCase):
+    """校验 SURVIVAL-PROTECTION-03 的 finally 清理读回断言不会静默吞掉 gamerule pvp 恢复失败。"""
 
-    def _run_f21_03(
+    def _run_tamed_mob_protection(
         self,
         *,
         initial_pvp: int,
@@ -1717,10 +1717,10 @@ class TestP2F21CleanupVerification(unittest.TestCase):
                     return ("Dealt unexpected damage", 1, 1)
                 source = cmd.split(" 2 ", 1)[1]
                 blocked = False
-                if state["rule"] == "true" and source == "player_attack by f21owner" and state["owner"]:
-                    if state["owner"] == "f21owner":
+                if state["rule"] == "true" and source == "player_attack by petowner" and state["owner"]:
+                    if state["owner"] == "petowner":
                         blocked = True
-                    elif state["owner"] == "f21other":
+                    elif state["owner"] == "petother":
                         blocked = not bool(state["pvp"])
                 if not blocked:
                     state["hp"] -= 200
@@ -1733,37 +1733,37 @@ class TestP2F21CleanupVerification(unittest.TestCase):
             (run_dir / RUN_OWNER_FILENAME).write_text(json.dumps({"mc_version": "26.4.1"}), encoding="utf-8")
             server = _FakeServer(_FakeRcon(_handler))
             server.run_dir = run_dir
-            spec = next(c for c in f21.SUITE.cases if c.case_id == "F21-03")
+            spec = next(c for c in survival_protection.SUITE.cases if c.case_id == "SURVIVAL-PROTECTION-03")
             return run_cases(server, [spec])
 
-    def test_f21_03_transport_error_survives_failed_restore(self) -> None:
-        with mock.patch.object(f21, "_attack", side_effect=RconTransportError("transport")):
-            run = self._run_f21_03(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
+    def test_transport_error_survives_failed_restore(self) -> None:
+        with mock.patch.object(survival_protection, "_attack", side_effect=RconTransportError("transport")):
+            run = self._run_tamed_mob_protection(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
         self.assertEqual(determine_exit_code(run.results, run.infra_error), 2)
         self.assertEqual(run.results[0].failure_channel, "rcon_transport_error")
         self.assertIn("清理恢复失败", run.results[0].traceback_text)
 
-    def test_f21_03_interrupt_survives_failed_restore(self) -> None:
-        with mock.patch.object(f21, "_attack", side_effect=KeyboardInterrupt()), self.assertRaises(KeyboardInterrupt) as caught:
-            self._run_f21_03(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
+    def test_interrupt_survives_failed_restore(self) -> None:
+        with mock.patch.object(survival_protection, "_attack", side_effect=KeyboardInterrupt()), self.assertRaises(KeyboardInterrupt) as caught:
+            self._run_tamed_mob_protection(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
         self.assertIn("清理恢复失败", str(caught.exception.__cause__))
 
-    def test_f21_03_cleanup_failure_is_reported_not_swallowed(self) -> None:
-        suite_run = self._run_f21_03(initial_pvp=1, fail_restore=True)
+    def test_cleanup_failure_is_reported_not_swallowed(self) -> None:
+        suite_run = self._run_tamed_mob_protection(initial_pvp=1, fail_restore=True)
         res = suite_run.results[0]
         self.assertEqual(res.status, "FAIL")
         self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 1)
         self.assertIn("清理恢复失败", res.message)
         self.assertIn("expected=1, actual=0", res.message)
 
-    def test_f21_03_cleanup_idempotent_zero_success_passes_when_readback_matches(self) -> None:
-        suite_run = self._run_f21_03(initial_pvp=0, fail_restore=False, idempotent_zero_on_same=True)
+    def test_cleanup_idempotent_zero_success_passes_when_readback_matches(self) -> None:
+        suite_run = self._run_tamed_mob_protection(initial_pvp=0, fail_restore=False, idempotent_zero_on_same=True)
         res = suite_run.results[0]
         self.assertEqual(res.status, "PASS")
         self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 0)
 
-    def test_f21_03_preserves_primary_failure_and_reports_cleanup_failure(self) -> None:
-        suite_run = self._run_f21_03(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
+    def test_preserves_primary_failure_and_reports_cleanup_failure(self) -> None:
+        suite_run = self._run_tamed_mob_protection(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
         res = suite_run.results[0]
         self.assertEqual(res.status, "FAIL")
         self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 1)

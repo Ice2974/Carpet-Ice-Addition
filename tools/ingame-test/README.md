@@ -77,6 +77,45 @@ python tools/ingame-test/run_tests.py `
 python -B -m unittest discover -s tools/ingame-test/tests -v
 ```
 
+### 套件索引
+
+用 `--suite` 指定套件。用例 ID 和适用版本见对应模块，可用 `--case` 选跑单项。
+
+```powershell
+python tools/ingame-test/run_tests.py --mc-version 1.21.11 --suite kill_item --case KILL-ITEM-04
+```
+
+| 套件 | 覆盖范围 |
+| - | - |
+| [`beacons_and_frosted_ice`](suites/beacons_and_frosted_ice.py) | 信标遮挡、挖掘与霜冰采集 |
+| [`block_generation`](suites/block_generation.py) | 气泡柱生成凝灰岩与间歇泉生成朱砂 |
+| [`calcite_and_coral_recipes`](suites/calcite_and_coral_recipes.py) | 方解石切制与珊瑚块合成 |
+| [`copper_and_sculk`](suites/copper_and_sculk.py) | 铜氧化与羊毛抑制幽匿蔓延 |
+| [`core_smoke`](suites/core_smoke.py) | 基础命令、世界状态与重启自检 |
+| [`crafter_and_jukebox`](suites/crafter_and_jukebox.py) | 背压合成器与唱片世界事件 |
+| [`dimension_mechanics`](suites/dimension_mechanics.py) | 末地平台、异维度点门与下落方块复制 |
+| [`fake_players`](suites/fake_players.py) | 假人 Tab 显示名与荆棘反伤 |
+| [`fluid_tick_delay`](suites/fluid_tick_delay.py) | 水与岩浆流动时序 |
+| [`growth_and_decay`](suites/growth_and_decay.py) | 紫水晶和海带生长与菌岩退化 |
+| [`ice_and_snow_recipes`](suites/ice_and_snow_recipes.py) | 冰块合成与雪砖切制 |
+| [`item_frames`](suites/item_frames.py) | 展示框固定与隐形 |
+| [`kill_item`](suites/kill_item.py) | 掉落物清理 |
+| [`legacy_fixes`](suites/legacy_fixes.py) | 1.21.1 切石机丢弃与单人退出 |
+| [`login_easter_egg`](suites/login_easter_egg.py) | Kris 与 Susie 登录彩蛋 |
+| [`machine_status_command`](suites/machine_status_command.py) | 机器管理权限、保存失败与默认订阅 |
+| [`machine_status_logger`](suites/machine_status_logger.py) | 机器状态通知、命令权限及持久化 |
+| [`mining_and_text`](suites/mining_and_text.py) | 空中挖掘与非法文本字符 |
+| [`mob_spawning`](suites/mob_spawning.py) | 刷怪笼、海底废墟与持矛生物生成 |
+| [`naming_and_anvils`](suites/naming_and_anvils.py) | 重复命名、游商计时与铁砧损伤 |
+| [`nether_portal_control`](suites/nether_portal_control.py) | 下界门创建控制 |
+| [`rollback_warning`](suites/rollback_warning.py) | 机器状态回档警告 |
+| [`survival_protection`](suites/survival_protection.py) | 金苹果效果、虚空图腾与驯服生物保护 |
+| [`tridents`](suites/tridents.py) | 三叉戟穿刺、消失与强化 |
+| [`village_mechanics`](suites/village_mechanics.py) | 村民交易、铁傀儡召唤与掉落 |
+| [`villager_events`](suites/villager_events.py) | 村民事件记录器 |
+| [`warden_and_phantoms`](suites/warden_and_phantoms.py) | 监守者仇恨、音波掉落与幻翼预警 |
+| [`water_and_magma`](suites/water_and_magma.py) | 含水方块、无限水与岩浆块 |
+
 ---
 
 ## 5. 测试用例编写方式
@@ -157,5 +196,5 @@ def test_negative(ctx: TestContext) -> None:
 
 1. **协议发包层不等于真实客户端渲染**：无头客户端仅能验证服务端不踢出无 Mod 客户端且发出的网络协议包文本、翻译与颜色字段正确；真实图形客户端的字体排版、CJK 换行、色彩视觉观感、`[i]` 悬停/点击交互与按键预测动画必须由人工实机验收。
 2. **异步/延迟事件需显式推进刻序**：静默断言仅覆盖屏障发出前已同步完成或已显式等满游戏刻的窗口，无法自动感知未来刻才触发的异步行为。
-3. **当前验证平台范围**：第一阶段仅在 Core 平台（`1.21.11`）完成完整实机运行验证；非 Core 平台扩展时需按目标版本核对协议兼容性与命令语法差异。
+3. **无头客户端协议支持**：`minecraft-protocol@1.68.0` 无法连接 `26.2`、`26.3` 和 `26.4.1`，这些版本的客户端用例暂无法运行。适用于这些版本的 RCON 与日志用例可独立运行。
 4. **不替代低层性能微基准**：外部黑盒工具受进程与网络噪声影响，不替代 JUnit 微基准或严格无注入基线对照的实机 MSPT 压测。

@@ -115,7 +115,7 @@ def main(argv: list[str]) -> int:
         print(f"[ERROR] 被测仓库目录不存在: {target_repo_root}", file=sys.stderr)
         return 2
 
-    # P1 安全边界：在创建任何运行目录之前，先按被测仓库 settings.json 严格校验 --mc-version
+    # 创建运行目录前，先按被测仓库 settings.json 严格校验 --mc-version
     try:
         validated_mc_version = validate_mc_version(target_repo_root, args.mc_version)
     except ValueError as exc:

@@ -1,4 +1,4 @@
-"""机器状态记录器（machineStatus Logger）首批自动化验收测试套件。
+"""机器状态记录器（machineStatus Logger）游戏内自动化测试套件。
 
 包含：
 - 20 项正向功能、边界与并发用例（MS-01 ~ MS-20），逐项映射自

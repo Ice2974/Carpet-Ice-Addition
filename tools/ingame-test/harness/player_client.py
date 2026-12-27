@@ -1,4 +1,4 @@
-"""Phase 1B 独立可选无头原版客户端接口与 Node.js (minecraft-protocol) 桥接实现。
+"""可选无头原版客户端接口与 Node.js (minecraft-protocol) 桥接实现。
 
 职责边界：
 - 仅用于观测真实服务端发往原版无 Mod 客户端的网络数据包（system_chat、playerlist_header、disconnect）、

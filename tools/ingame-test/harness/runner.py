@@ -347,12 +347,12 @@ class TestContext:
         self.server.restart()
         ensure_scoreboard(self.server.rcon)
 
-    # ---- Phase 1B：可选无头原版客户端接口 ----
+    # ---- 可选无头原版客户端接口 ----
 
     def connect_player(self, username: str, *, op: bool = False, timeout: float = 20.0) -> Any:
-        """按需连接一个独立无头原版客户端（仅当启用 Phase 1B 时可用）。"""
+        """通过已初始化的客户端桥接连接一个无头原版客户端。"""
         if self._player_factory is None:
-            raise RuntimeError("当前运行未启用无头客户端能力（Phase 1B PlayerClient 未初始化）")
+            raise RuntimeError("当前运行未初始化无头客户端桥接")
         if self._player_manager is None:
             self._player_manager = self._player_factory()
 

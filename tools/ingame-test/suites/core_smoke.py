@@ -1,4 +1,4 @@
-"""Phase 1A 基础命令测试运行器自检套件（仅使用 RCON + 日志，不依赖无头客户端）。
+"""基础命令测试运行器自检套件（仅使用 RCON 与服务端日志）。
 
 用于独立验证：
 - 隔离无头服务端启动、Mixin 加载与零异常；
@@ -15,7 +15,7 @@ from harness.runner import SuiteRegistry, TestContext
 
 SUITE = SuiteRegistry(
     name="core_smoke",
-    description="Phase 1A 基础命令运行器自检（纯 RCON + 日志，不依赖无头客户端）",
+    description="基础命令运行器自检（RCON 与服务端日志）",
     manual_only_notes=[
         "本套件仅验证基础服务端启停、RCON 命令、游戏刻同步与世界/磁盘断言，不包含玩家聊天或真实图形客户端渲染验收。",
     ],
