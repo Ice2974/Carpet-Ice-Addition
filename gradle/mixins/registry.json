@@ -65,6 +65,7 @@
     { "name": "GateBehaviorIronGolemOptimizationMixin", "side": "common" },
     { "name": "GoToPotentialJobSiteIronGolemOptimizationMixin", "side": "common", "maxMc": "1.21.11" },
     { "name": "GoToWantedItemIronGolemOptimizationMixin", "side": "common" },
+    { "name": "HuskMobsSpawnWithoutSpearsMixin", "side": "common", "minMc": "1.21.11" },
     { "name": "IceLikeMagmaBlocksNoDropServerLevelMixin", "side": "common", "minMc": "26.3" },
     { "name": "IceLikeMagmaBlocksNoDropMixin", "side": "common", "maxMc": "26.2" },
     { "name": "ItemFrameCompoundTagMixin", "side": "common", "minMc": "1.21.3", "maxMc": "1.21.5" },
@@ -125,6 +126,7 @@
     { "name": "WardenEntityMixin", "side": "common" },
     { "name": "WaterFluidTickDelayMixin", "side": "common" },
     { "name": "YieldJobSiteIronGolemOptimizationMixin", "side": "common" },
+    { "name": "ZombieHorseMobsSpawnWithoutSpearsMixin", "side": "common", "minMc": "1.21.11" },
     { "name": "ZombieMobsSpawnWithoutSpearsMixin", "side": "common", "minMc": "1.21.11" },
     { "name": "ZombieVillagerEventsKeepEquipmentMixin", "side": "common", "onlyMc": "1.21.1" },
     { "name": "ZombieVillagerEventsMixin", "side": "common", "minMc": "1.21.3" }

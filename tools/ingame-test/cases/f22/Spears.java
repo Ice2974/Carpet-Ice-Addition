@@ -43,6 +43,26 @@ public final class Spears implements ModInitializer {
                 }
                 return 0;
             }));
+            dispatcher.register(Commands.literal("f22horserider").executes(context -> {
+                var source = context.getSource();
+                var level = source.getLevel();
+                var horse = EntityType.ZOMBIE_HORSE.create(level, EntitySpawnReason.NATURAL);
+                try {
+                    horse.setPos(source.getPosition());
+                    horse.getRandom().setSeed(0L);
+                    level.getRandom().setSeed(0L);
+                    horse.finalizeSpawn(level, level.getCurrentDifficultyAt(horse.blockPosition()),
+                            EntitySpawnReason.NATURAL, null);
+                    if (horse.getFirstPassenger() instanceof Mob rider) {
+                        var result = rider.getMainHandItem().getItem().getDescriptionId();
+                        source.sendSuccess(() -> Component.literal(result), false);
+                        return 1;
+                    }
+                    return 0;
+                } finally {
+                    horse.getRootVehicle().getSelfAndPassengers().toList().forEach(entity -> entity.discard());
+                }
+            }));
             for (var reason : List.of(EntitySpawnReason.NATURAL, EntitySpawnReason.CHUNK_GENERATION,
                     EntitySpawnReason.STRUCTURE, EntitySpawnReason.COMMAND)) {
                 dispatcher.register(Commands.literal("f22" + reason.name()).executes(context -> {

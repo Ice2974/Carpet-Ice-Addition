@@ -4,7 +4,7 @@
 spawnersIgnoreInvisiblePlayers → f22 / F22-01 → 全部 → 普通笼 Delay 是否递减。
 同上 → f22 / F22-02、F22-03 → 全部 → 试炼、不祥试炼等待或激活。
 drownedSpawningInOceanRuins → f22 / F22-04、F22-05 → 全部 → 冷、暖废墟片段内外的自然生成。
-mobsSpawnWithoutSpears → f22 / F22-06、F22-07 → 1.21.11 起（此前 N/A）→ 五种生物主手矛、剑及命令生成对照，另查骆驼尸壳骑手。
+mobsSpawnWithoutSpears → f22 / F22-06、F22-07、F22-08 → 1.21.11 起（此前 N/A）→ 五种生物主手矛、剑及命令生成对照，另查骆驼尸壳与僵尸马骑手。
 
 人工补验（维护者）：在正常世界冷暖废墟内外观察长期刷新，区分遗迹初始实体。
 隔离服只验证受控结构片段与生成流程，不验证地图生成和长期刷怪速率。
@@ -204,9 +204,25 @@ def rider(ctx):
         ctx.rcon("difficulty peaceful")
 
 
+def horse_rider(ctx):
+    _install(ctx)
+    pos = ctx.alloc_pos(dx=8, dz=8)
+    try:
+        ctx.rcon_expect_success("difficulty hard")
+        with ctx.frozen_ticks():
+            for enabled in (False, True):
+                ctx.set_carpet_rule("mobsSpawnWithoutSpears", str(enabled).lower(), "false")
+                result = ctx.rcon(f"execute positioned {pos.xyz} run f22horserider")
+                expected = "iron_sword" if enabled else "iron_spear"
+                assert_equal(result, f"item.minecraft.{expected}", note=f"僵尸马骑手 enabled={enabled}")
+    finally:
+        ctx.rcon("difficulty peaceful")
+
+
 # 运行器没有跳过状态，旧版在收集阶段排除持矛用例，避免空跑记为通过。
 _parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
 _parser.add_argument("--mc-version", default="1.21.11")
 if tuple(map(int, _parser.parse_known_args()[0].mc_version.split("."))) >= (1, 21, 11):
     SUITE.case("F22-06", title="五种生物同种子装备对照及命令生成边界")(spears)
     SUITE.case("F22-07", title="自然生成的骆驼尸壳骑手装备")(rider)
+    SUITE.case("F22-08", title="自然生成的僵尸马骑手装备")(horse_rider)
