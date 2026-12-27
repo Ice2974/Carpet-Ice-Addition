@@ -31,9 +31,11 @@ from harness.server import (
     ManagedServer,
     ServerLifecycleError,
     UnsafeDeletionError,
+    build_launch_spec_metadata,
     create_isolated_run_dir,
     export_launch_spec,
     inspect_repo_fingerprint,
+    load_and_validate_launch_spec,
     safe_remove_owned_dir,
     validate_mc_version,
 )
@@ -99,7 +101,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--launch-spec",
         default="",
-        help="复用预先导出的 launch-spec.json 路径（校验 mcVersion 一致后跳过重复 Gradle 导出）",
+        help="复用预先导出的 launch-spec.json 路径（严格校验版本、同工作树归属、本地类/资源目录及源码/构建指纹一致后跳过重复 Gradle 导出）",
     )
     return parser.parse_args(argv)
 
@@ -198,6 +200,7 @@ def main(argv: list[str]) -> int:
 
     init_script = TOOL_ROOT / "gradle" / "export_run_server.gradle"
     spec_path = run_dir / "launch-spec.json"
+    launch_spec_meta: Optional[dict[str, Any]] = None
     server: Optional[ManagedServer] = None
     interrupted_signal: list[int] = []
 
@@ -214,23 +217,39 @@ def main(argv: list[str]) -> int:
     try:
         if args.launch_spec:
             external_spec_path = Path(args.launch_spec).resolve()
-            if not external_spec_path.is_file():
-                raise ServerLifecycleError(f"指定的启动规格文件不存在: {external_spec_path}")
-            launch_spec = json.loads(external_spec_path.read_text(encoding="utf-8"))
-            if launch_spec.get("mcVersion") != validated_mc_version:
-                raise ServerLifecycleError(
-                    f"启动规格版本不匹配: expected={validated_mc_version!r}, actual={launch_spec.get('mcVersion')!r}"
-                )
-            if not launch_spec.get("javaExecutable") or not launch_spec.get("mainClass") or not launch_spec.get("classpath"):
-                raise ServerLifecycleError(f"指定的启动规格不完整: {external_spec_path}")
-            print(f"[INFO] 复用已有启动规格: {external_spec_path}", flush=True)
+            launch_spec_meta = {
+                "source": "reused_launch_spec",
+                "spec_path": str(external_spec_path),
+            }
+            launch_spec = load_and_validate_launch_spec(
+                external_spec_path,
+                target_repo=target_repo_root,
+                mc_version=validated_mc_version,
+                target_fp=target_fp,
+            )
+            launch_spec_meta = build_launch_spec_metadata(
+                launch_spec,
+                source="reused_launch_spec",
+                spec_path=external_spec_path,
+            )
+            print(f"[INFO] 复用已校验启动规格: {external_spec_path}", flush=True)
         else:
+            launch_spec_meta = {
+                "source": "gradle_export",
+                "spec_path": str(spec_path.resolve()),
+            }
             print(f"[INFO] 正在通过 Gradle 导出 :{validated_mc_version}:runServer 启动规格...", flush=True)
             launch_spec = export_launch_spec(
                 target_repo=target_repo_root,
                 mc_version=validated_mc_version,
                 spec_output=spec_path,
                 init_script=init_script,
+                target_fp=target_fp,
+            )
+            launch_spec_meta = build_launch_spec_metadata(
+                launch_spec,
+                source="gradle_export",
+                spec_path=spec_path,
             )
         server = ManagedServer(
             launch_spec=launch_spec,
@@ -265,6 +284,7 @@ def main(argv: list[str]) -> int:
             client_backend=client_backend_label,
             exit_code=exit_code,
             infra_error=suite_run.infra_error,
+            launch_spec=launch_spec_meta,
         )
 
         print(
@@ -288,6 +308,7 @@ def main(argv: list[str]) -> int:
             error_message=f"测试运行被外部中断（{sig_note}）: {exc}",
             exit_code=130,
             recent_server_logs=server.tail_logs(40) if server is not None else [],
+            launch_spec=launch_spec_meta,
         )
         print(f"\n[WARN] 测试运行被中断（{sig_note}），已写入错误报告并清理进程: {md_path}", file=sys.stderr, flush=True)
         return 130
@@ -303,6 +324,7 @@ def main(argv: list[str]) -> int:
             error_message=str(exc),
             exit_code=2,
             recent_server_logs=server.tail_logs(40) if server is not None else [],
+            launch_spec=launch_spec_meta,
         )
         print(f"[ERROR] 服务端生命周期异常: {exc}\nError Report: {md_path}", file=sys.stderr)
         return 2
@@ -318,6 +340,7 @@ def main(argv: list[str]) -> int:
             error_message=f"{type(exc).__name__}: {exc}",
             exit_code=2,
             recent_server_logs=server.tail_logs(40) if server is not None else [],
+            launch_spec=launch_spec_meta,
         )
         print(f"[ERROR] 运行器未预期异常: {exc}\nError Report: {md_path}", file=sys.stderr)
         return 2

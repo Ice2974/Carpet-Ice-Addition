@@ -37,6 +37,20 @@ from .ticks import query_gametime
 
 RUN_OWNER_FILENAME = ".cia-run-owner.json"
 SERVER_OWNER_FILENAME = ".cia-server-owner.json"
+LAUNCH_SPEC_SCHEMA_VERSION = 2
+_BUILD_INPUT_COMMON_FILES = (
+    "settings.json",
+    "gradle.properties",
+    "build.gradle",
+    "common.gradle",
+    "gradle/mixins/registry.json",
+)
+_RUNTIME_DEP_PATTERNS = (
+    ("fabric_loader", re.compile(r"^fabric-loader-[0-9].*\.jar$")),
+    ("fabric_api", re.compile(r"^fabric-api-[0-9].*\.jar$")),
+    ("carpet", re.compile(r"^carpet-[0-9].*\.jar$")),
+    ("minecraft", re.compile(r"^minecraft-merged-.*\.jar$")),
+)
 _SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _UNSAFE_PREFIX_CHARS_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
@@ -387,15 +401,333 @@ def allocate_free_ports(count: int, host: str = "127.0.0.1") -> list[int]:
     return ports
 
 
+def _same_path(a: Path, b: Path) -> bool:
+    """跨平台判断两个路径是否指向同一真实目录/文件（兼容 Windows 大小写与 8.3 短路径）。"""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        a_norm = os.path.normcase(os.path.normpath(str(a)))
+        b_norm = os.path.normcase(os.path.normpath(str(b)))
+        return a_norm == b_norm
+
+
+def compute_build_inputs_sha256(target_repo: Path, mc_version: str) -> str:
+    """计算目标平台关键构建配置与元数据文件的确定性 SHA-256 指纹。"""
+    resolved_repo = target_repo.resolve()
+    rel_paths = [
+        *_BUILD_INPUT_COMMON_FILES,
+        f"versions/{mc_version}/gradle.properties",
+        f"versions/{mc_version}/src/main/resources/fabric.mod.json",
+    ]
+    digest = hashlib.sha256()
+    digest.update(f"mc_version={mc_version}\n".encode("utf-8"))
+    for rel in rel_paths:
+        target = resolved_repo / rel
+        digest.update(f"FILE:{rel}\n".encode("utf-8"))
+        if target.is_file():
+            try:
+                digest.update(target.read_bytes())
+            except OSError:
+                digest.update(b"<unreadable>")
+        else:
+            digest.update(b"<missing>")
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def extract_launch_spec_runtime_deps(launch_spec: dict[str, Any]) -> dict[str, str]:
+    """从启动规格 classpath 提取关键运行期依赖 JAR 名称，供测试报告溯源。"""
+    deps: dict[str, str] = {}
+    for entry in launch_spec.get("classpath") or []:
+        if not isinstance(entry, str) or not entry.strip():
+            continue
+        name = Path(entry).name
+        for key, pattern in _RUNTIME_DEP_PATTERNS:
+            if key not in deps and pattern.fullmatch(name):
+                deps[key] = name
+    return deps
+
+
+def build_launch_spec_metadata(
+    launch_spec: dict[str, Any],
+    *,
+    source: str,
+    spec_path: Path,
+) -> dict[str, Any]:
+    """生成写入测试报告的启动规格溯源摘要。"""
+    repo_fp = (
+        launch_spec.get("targetRepoFingerprint")
+        if isinstance(launch_spec.get("targetRepoFingerprint"), dict)
+        else {}
+    )
+    return {
+        "source": source,
+        "spec_path": str(spec_path.resolve()),
+        "mc_version": str(launch_spec.get("mcVersion") or ""),
+        "project_dir": str(launch_spec.get("projectDir") or ""),
+        "target_repo_dir": str(launch_spec.get("targetRepoDir") or launch_spec.get("rootDir") or ""),
+        "exported_at": str(launch_spec.get("exportedAt") or ""),
+        "schema_version": launch_spec.get("schemaVersion"),
+        "build_inputs_sha256": str(launch_spec.get("buildInputsSha256") or ""),
+        "repo_head_sha": str(repo_fp.get("head_sha") or ""),
+        "repo_working_tree_sha256": str(repo_fp.get("working_tree_sha256") or ""),
+        "runtime_deps": extract_launch_spec_runtime_deps(launch_spec),
+    }
+
+
+def _assert_spec_path_within(
+    candidate: Path,
+    *,
+    allowed_dir: Path,
+    label: str,
+    allow_equal: bool = False,
+) -> Path:
+    """校验规格内引用的本地路径真实存在且归属于允许目录内。"""
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError as exc:
+        raise ServerLifecycleError(f"{label} 不存在或无法解析: {candidate} ({exc})") from exc
+    if allow_equal and _same_path(resolved, allowed_dir):
+        return resolved
+    if not _is_strictly_within(resolved, allowed_dir):
+        raise ServerLifecycleError(
+            f"{label} 不属于当前目标目录（疑似指向其他工作树）: actual={resolved}, expected_within={allowed_dir}"
+        )
+    return resolved
+
+
+def _assert_classpath_entry_belongs(
+    entry_path: Path,
+    *,
+    resolved_target_repo: Path,
+    expected_project_dir: Path,
+    label: str,
+) -> Path:
+    """校验 classpath 条目存在，且任何仓库本地构建产物/Loom 缓存都严格归属目标工作树。"""
+    try:
+        resolved = entry_path.resolve(strict=True)
+    except OSError as exc:
+        raise ServerLifecycleError(f"{label} 引用的路径不存在: {entry_path} ({exc})") from exc
+
+    parts = tuple(p.lower() for p in resolved.parts)
+    # 含 versions/<ver>/build 或 versions/<ver>/.gradle 的本地平台输出必须归属目标平台目录
+    if "versions" in parts:
+        v_idx = parts.index("versions")
+        tail = parts[v_idx + 1 :]
+        if "build" in tail or ".gradle" in tail:
+            if not (_same_path(resolved, expected_project_dir) or _is_strictly_within(resolved, expected_project_dir)):
+                raise ServerLifecycleError(
+                    f"{label} 指向其他工作树或非目标平台构建产物: actual={resolved}, expected_within={expected_project_dir}"
+                )
+    # 仓库级 .gradle/loom-cache（如 minecraft-merged-*.jar）必须归属目标仓库
+    for i in range(len(parts) - 1):
+        if parts[i] == ".gradle" and parts[i + 1] == "loom-cache":
+            if not _is_strictly_within(resolved, resolved_target_repo):
+                raise ServerLifecycleError(
+                    f"{label} 指向其他工作树的 Loom 缓存: actual={resolved}, expected_within={resolved_target_repo}"
+                )
+            break
+    # 任意 build/classes 或 build/resources 目录必须归属目标仓库
+    for i in range(len(parts) - 1):
+        if parts[i] == "build" and parts[i + 1] in ("classes", "resources"):
+            if not _is_strictly_within(resolved, resolved_target_repo):
+                raise ServerLifecycleError(
+                    f"{label} 指向其他工作树的本地编译/资源输出: actual={resolved}, expected_within={resolved_target_repo}"
+                )
+            break
+    return resolved
+
+
+def load_and_validate_launch_spec(
+    spec_path: Path,
+    *,
+    target_repo: Path,
+    mc_version: str,
+    target_fp: RepoFingerprint,
+) -> dict[str, Any]:
+    """加载并严格校验启动规格，防止跨工作树串用、缺失本地构建产物或复用过期依赖。"""
+    resolved_spec = spec_path.resolve()
+    if not resolved_spec.is_file():
+        raise ServerLifecycleError(f"指定的启动规格文件不存在: {resolved_spec}")
+    try:
+        spec = json.loads(resolved_spec.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ServerLifecycleError(f"无法解析启动规格文件 {resolved_spec}: {exc}") from exc
+    if not isinstance(spec, dict):
+        raise ServerLifecycleError(f"启动规格顶层结构必须为 JSON 对象: {resolved_spec}")
+
+    if spec.get("mcVersion") != mc_version:
+        raise ServerLifecycleError(
+            f"启动规格版本不匹配: expected={mc_version!r}, actual={spec.get('mcVersion')!r}"
+        )
+    project_path = spec.get("projectPath")
+    if project_path is not None and project_path != f":{mc_version}":
+        raise ServerLifecycleError(
+            f"启动规格 Gradle 子项目路径不匹配: expected=':{mc_version}', actual={project_path!r}"
+        )
+
+    java_exec = spec.get("javaExecutable")
+    main_class = spec.get("mainClass")
+    classpath = spec.get("classpath")
+    raw_project_dir = spec.get("projectDir")
+    if (
+        not isinstance(java_exec, str)
+        or not java_exec.strip()
+        or not isinstance(main_class, str)
+        or not main_class.strip()
+        or not isinstance(classpath, list)
+        or not classpath
+        or not all(isinstance(item, str) and item.strip() for item in classpath)
+        or not isinstance(raw_project_dir, str)
+        or not raw_project_dir.strip()
+    ):
+        raise ServerLifecycleError(f"指定的启动规格不完整（缺少必要启动字段或 projectDir）: {resolved_spec}")
+
+    if not Path(java_exec).is_file():
+        raise ServerLifecycleError(f"启动规格指定的 Java 可执行文件不存在: {java_exec}")
+
+    try:
+        resolved_target_repo = target_repo.resolve(strict=True)
+    except OSError as exc:
+        raise ServerLifecycleError(f"目标仓库目录不可访问: {target_repo} ({exc})") from exc
+
+    expected_project_dir_raw = resolved_target_repo / "versions" / mc_version
+    if not expected_project_dir_raw.is_dir():
+        raise ServerLifecycleError(
+            f"目标仓库缺少平台目录，拒绝复用启动规格: {expected_project_dir_raw}"
+        )
+    expected_project_dir = expected_project_dir_raw.resolve(strict=True)
+
+    try:
+        actual_project_dir = Path(raw_project_dir).resolve(strict=True)
+    except OSError as exc:
+        raise ServerLifecycleError(
+            f"启动规格中的 projectDir 不存在: {raw_project_dir} ({exc})"
+        ) from exc
+    if not _same_path(actual_project_dir, expected_project_dir):
+        raise ServerLifecycleError(
+            f"启动规格 projectDir 与目标仓库平台目录不匹配（疑似指向另一个工作树）: "
+            f"spec_project_dir={actual_project_dir}, expected_project_dir={expected_project_dir}"
+        )
+
+    for repo_key in ("targetRepoDir", "rootDir"):
+        raw_repo_dir = spec.get(repo_key)
+        if raw_repo_dir is not None:
+            if not isinstance(raw_repo_dir, str) or not raw_repo_dir.strip():
+                raise ServerLifecycleError(f"启动规格字段 {repo_key} 非法: {raw_repo_dir!r}")
+            try:
+                actual_repo_dir = Path(raw_repo_dir).resolve(strict=True)
+            except OSError as exc:
+                raise ServerLifecycleError(f"启动规格字段 {repo_key} 指向的路径不存在: {raw_repo_dir} ({exc})") from exc
+            if not _same_path(actual_repo_dir, resolved_target_repo):
+                raise ServerLifecycleError(
+                    f"启动规格 {repo_key} 与目标仓库路径不匹配: "
+                    f"spec={actual_repo_dir}, expected={resolved_target_repo}"
+                )
+
+    expected_classes_dir = expected_project_dir / "build" / "classes" / "java" / "main"
+    expected_resources_dir = expected_project_dir / "build" / "resources" / "main"
+    if not expected_classes_dir.is_dir() or not expected_resources_dir.is_dir():
+        raise ServerLifecycleError(
+            f"目标平台尚未就绪本地类或资源输出目录，请移除 --launch-spec 重新导出: "
+            f"classes={expected_classes_dir.is_dir()}, resources={expected_resources_dir.is_dir()}"
+        )
+    resolved_classes_dir = expected_classes_dir.resolve(strict=True)
+    resolved_resources_dir = expected_resources_dir.resolve(strict=True)
+
+    has_classes = False
+    has_resources = False
+    for idx, entry in enumerate(classpath):
+        resolved_entry = _assert_classpath_entry_belongs(
+            Path(entry),
+            resolved_target_repo=resolved_target_repo,
+            expected_project_dir=expected_project_dir,
+            label=f"classpath[{idx}]",
+        )
+        if _same_path(resolved_entry, resolved_classes_dir):
+            has_classes = True
+        if _same_path(resolved_entry, resolved_resources_dir):
+            has_resources = True
+
+    if not has_classes or not has_resources:
+        raise ServerLifecycleError(
+            f"启动规格 classpath 未包含目标平台本地类或资源目录（has_classes={has_classes}, has_resources={has_resources}），"
+            f"请移除 --launch-spec 重新导出"
+        )
+
+    launch_cfg = spec.get("launchCfgPath")
+    if launch_cfg is not None:
+        if not isinstance(launch_cfg, str) or not launch_cfg.strip():
+            raise ServerLifecycleError(f"启动规格 launchCfgPath 非法: {launch_cfg!r}")
+        _assert_spec_path_within(
+            Path(launch_cfg),
+            allowed_dir=expected_project_dir,
+            label="launchCfgPath",
+        )
+
+    loom_cfg = spec.get("loomRunConfig") if isinstance(spec.get("loomRunConfig"), dict) else {}
+    all_jvm_args = [*(spec.get("jvmArgs") or []), *(loom_cfg.get("vmArgs") or [])]
+    for arg in all_jvm_args:
+        if not isinstance(arg, str):
+            continue
+        if arg.startswith("-Dfabric.dli.config="):
+            dli_cfg = arg.split("=", 1)[1]
+            _assert_spec_path_within(
+                Path(dli_cfg),
+                allowed_dir=expected_project_dir,
+                label="-Dfabric.dli.config",
+            )
+        elif arg.startswith("@") and len(arg) > 1:
+            arg_file = Path(arg[1:])
+            if arg_file.exists():
+                _assert_classpath_entry_belongs(
+                    arg_file,
+                    resolved_target_repo=resolved_target_repo,
+                    expected_project_dir=expected_project_dir,
+                    label="jvmArgs @argfile",
+                )
+
+    spec_repo_fp = spec.get("targetRepoFingerprint")
+    spec_build_fp = spec.get("buildInputsSha256")
+    if (
+        not isinstance(spec_repo_fp, dict)
+        or not isinstance(spec_build_fp, str)
+        or not spec_build_fp.strip()
+    ):
+        raise ServerLifecycleError(
+            f"启动规格缺少仓库/构建指纹元数据（可能为旧版导出规格），请移除 --launch-spec 重新导出: {resolved_spec}"
+        )
+
+    current_build_fp = compute_build_inputs_sha256(resolved_target_repo, mc_version)
+    if spec_build_fp != current_build_fp:
+        raise ServerLifecycleError(
+            f"目标平台构建配置或依赖已变化，拒绝复用过期启动规格（请移除 --launch-spec 重新导出）: "
+            f"spec_build_fp={spec_build_fp[:16]}, current_build_fp={current_build_fp[:16]}"
+        )
+
+    spec_head = str(spec_repo_fp.get("head_sha") or "<unknown>")
+    spec_wt = str(spec_repo_fp.get("working_tree_sha256") or "")
+    if target_fp.head_sha != "<unknown>" or spec_head != "<unknown>":
+        if spec_head != target_fp.head_sha or spec_wt != target_fp.working_tree_sha256:
+            raise ServerLifecycleError(
+                f"目标仓库提交或工作区源码相对启动规格导出时已变化，拒绝复用过期启动规格（请移除 --launch-spec 重新导出）: "
+                f"spec=({spec_head[:8]}, wt={spec_wt[:16]}), current=({target_fp.head_sha[:8]}, wt={target_fp.working_tree_sha256[:16]})"
+            )
+
+    return spec
+
+
 def export_launch_spec(
     target_repo: Path,
     mc_version: str,
     spec_output: Path,
     init_script: Path,
     timeout: float = 600.0,
+    target_fp: Optional[RepoFingerprint] = None,
 ) -> dict[str, Any]:
-    """调用只读 Gradle init script 导出目标平台 runServer 的启动规格 JSON。"""
-    wrapper = target_repo / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    """调用只读 Gradle init script 导出目标平台 runServer 的启动规格 JSON 并写入溯源指纹。"""
+    resolved_target_repo = target_repo.resolve()
+    wrapper = resolved_target_repo / ("gradlew.bat" if os.name == "nt" else "gradlew")
     if not wrapper.is_file():
         raise ServerLifecycleError(f"目标仓库缺少 Gradle Wrapper: {wrapper}")
 
@@ -415,7 +747,7 @@ def export_launch_spec(
     ]
     proc = subprocess.run(
         cmd,
-        cwd=str(target_repo.resolve()),
+        cwd=str(resolved_target_repo),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -429,9 +761,27 @@ def export_launch_spec(
         )
 
     spec = json.loads(spec_output.read_text(encoding="utf-8"))
-    if not spec.get("javaExecutable") or not spec.get("mainClass") or not spec.get("classpath"):
+    if not isinstance(spec, dict) or not spec.get("javaExecutable") or not spec.get("mainClass") or not spec.get("classpath"):
         raise ServerLifecycleError(f"导出的启动规格不完整: {spec_output}")
-    return spec
+
+    fp = target_fp if target_fp is not None else inspect_repo_fingerprint(resolved_target_repo)
+    spec["schemaVersion"] = LAUNCH_SPEC_SCHEMA_VERSION
+    spec["exportedAt"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    spec["targetRepoDir"] = str(resolved_target_repo)
+    spec["targetRepoFingerprint"] = {
+        "head_sha": fp.head_sha,
+        "dirty": fp.dirty,
+        "working_tree_sha256": fp.working_tree_sha256,
+    }
+    spec["buildInputsSha256"] = compute_build_inputs_sha256(resolved_target_repo, mc_version)
+    spec_output.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    return load_and_validate_launch_spec(
+        spec_output,
+        target_repo=resolved_target_repo,
+        mc_version=mc_version,
+        target_fp=fp,
+    )
 
 
 def _escape_argfile_token(token: str) -> str:

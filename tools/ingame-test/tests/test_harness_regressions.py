@@ -45,17 +45,19 @@ from harness.rcon import (
     assert_loopback_host,
 )
 from harness.report import write_reports
-from harness.runner import CaseSpec, TestContext, determine_exit_code, run_cases
+from harness.runner import CaseResult, CaseSpec, SuiteRunResult, TestContext, determine_exit_code, run_cases
 from harness.server import (
+    LAUNCH_SPEC_SCHEMA_VERSION,
     RUN_OWNER_FILENAME,
     SERVER_OWNER_FILENAME,
     RepoFingerprint,
     UnsafeDeletionError,
+    compute_build_inputs_sha256,
     create_isolated_run_dir,
     safe_remove_owned_dir,
     validate_mc_version,
 )
-from suites import core_smoke, machine_status_logger
+from suites import core_smoke, f21, machine_status_logger
 
 
 def _dummy_fingerprint(path: str = "/dummy/repo") -> RepoFingerprint:
@@ -1180,44 +1182,515 @@ class TestP2RconExceptionTaxonomyAndClassification(unittest.TestCase):
 
 
 class TestLaunchSpecReuse(unittest.TestCase):
-    """校验 --launch-spec 规格复用的版本匹配与错误退出行为。"""
+    """校验 --launch-spec 规格复用的跨工作树防串用、构建产物归属、指纹失效与报告溯源。"""
+
+    def _create_fake_worktree(
+        self,
+        repo_dir: Path,
+        mc_version: str = "26.4.1",
+        *,
+        carpet_jar_name: str = "carpet-26.4.1.jar",
+        with_build_outputs: bool = True,
+    ) -> dict[str, Path]:
+        repo_dir.mkdir(parents=True, exist_ok=True)
+        (repo_dir / "settings.json").write_text(
+            json.dumps({"versions": ["1.21.1", "1.21.11", mc_version]}),
+            encoding="utf-8",
+        )
+        (repo_dir / "gradle.properties").write_text("mod_version=1.0.0\n", encoding="utf-8")
+        project_dir = repo_dir / "versions" / mc_version
+        project_dir.mkdir(parents=True, exist_ok=True)
+        (project_dir / "gradle.properties").write_text(f"carpet_version={mc_version}\n", encoding="utf-8")
+
+        classes_dir = project_dir / "build" / "classes" / "java" / "main"
+        resources_dir = project_dir / "build" / "resources" / "main"
+        launch_cfg = project_dir / ".gradle" / "loom-cache" / "launch.cfg"
+        if with_build_outputs:
+            classes_dir.mkdir(parents=True, exist_ok=True)
+            resources_dir.mkdir(parents=True, exist_ok=True)
+            launch_cfg.parent.mkdir(parents=True, exist_ok=True)
+            launch_cfg.write_text("commonProperties\n", encoding="utf-8")
+
+        shared_cache = repo_dir.parent / "gradle-cache"
+        shared_cache.mkdir(parents=True, exist_ok=True)
+        carpet_jar = shared_cache / carpet_jar_name
+        carpet_jar.write_bytes(b"jar")
+        loader_jar = shared_cache / "fabric-loader-0.20.1.jar"
+        loader_jar.write_bytes(b"jar")
+        api_jar = shared_cache / f"fabric-api-0.169.5+{mc_version}.jar"
+        api_jar.write_bytes(b"jar")
+
+        java_bin = shared_cache / ("java.exe" if os.name == "nt" else "java")
+        java_bin.write_text("fake-java", encoding="utf-8")
+        return {
+            "project_dir": project_dir,
+            "classes_dir": classes_dir,
+            "resources_dir": resources_dir,
+            "launch_cfg": launch_cfg,
+            "carpet_jar": carpet_jar,
+            "loader_jar": loader_jar,
+            "api_jar": api_jar,
+            "java_bin": java_bin,
+        }
+
+    def _write_valid_spec(
+        self,
+        spec_path: Path,
+        repo_dir: Path,
+        paths: dict[str, Path],
+        *,
+        mc_version: str = "26.4.1",
+        repo_fp: RepoFingerprint | None = None,
+        extra_overrides: dict | None = None,
+    ) -> dict:
+        fp = repo_fp or _dummy_fingerprint(str(repo_dir.resolve()))
+        spec = {
+            "schemaVersion": LAUNCH_SPEC_SCHEMA_VERSION,
+            "exportedAt": "2026-12-28 01:40:00",
+            "projectPath": f":{mc_version}",
+            "mcVersion": mc_version,
+            "rootDir": str(repo_dir.resolve()),
+            "targetRepoDir": str(repo_dir.resolve()),
+            "projectDir": str(paths["project_dir"].resolve()),
+            "javaExecutable": str(paths["java_bin"].resolve()),
+            "mainClass": "net.fabricmc.devlaunchinjector.Main",
+            "jvmArgs": [f"-Dfabric.dli.config={paths['launch_cfg'].resolve()}"],
+            "args": ["nogui"],
+            "classpath": [
+                str(paths["classes_dir"].resolve()),
+                str(paths["resources_dir"].resolve()),
+                str(paths["loader_jar"].resolve()),
+                str(paths["api_jar"].resolve()),
+                str(paths["carpet_jar"].resolve()),
+            ],
+            "launchCfgPath": str(paths["launch_cfg"].resolve()),
+            "targetRepoFingerprint": {
+                "head_sha": fp.head_sha,
+                "dirty": fp.dirty,
+                "working_tree_sha256": fp.working_tree_sha256,
+            },
+            "buildInputsSha256": compute_build_inputs_sha256(repo_dir, mc_version),
+        }
+        if extra_overrides:
+            spec.update(extra_overrides)
+        spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
+        return spec
+
+    def _run_main_isolated(self, root: Path, argv: list[str]) -> int:
+        fake_tool_root = root / "_tool_repo" / "tools" / "ingame-test"
+        fake_tool_root.mkdir(parents=True, exist_ok=True)
+        with mock.patch.object(run_tests, "TOOL_ROOT", fake_tool_root):
+            return run_tests.main(argv)
 
     def test_launch_spec_rejects_missing_or_mismatched_version(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             repo = root / "repo"
-            repo.mkdir()
-            (repo / "settings.json").write_text(json.dumps({"versions": ["1.21.11", "1.21.1"]}), encoding="utf-8")
+            paths = self._create_fake_worktree(repo, "1.21.11")
             bad_spec = root / "wrong.json"
-            bad_spec.write_text(
-                json.dumps({"mcVersion": "1.21.1", "javaExecutable": "java", "mainClass": "Main", "classpath": ["a.jar"]}),
-                encoding="utf-8",
-            )
+            self._write_valid_spec(bad_spec, repo, paths, mc_version="1.21.11", extra_overrides={"mcVersion": "1.21.1"})
             report_dir = root / "report"
-            with mock.patch.object(run_tests, "export_launch_spec") as export_mock:
-                rc_mismatch = run_tests.main(
+            with (
+                mock.patch.object(run_tests, "export_launch_spec") as export_mock,
+                mock.patch.object(run_tests, "ManagedServer") as server_cls,
+                mock.patch.object(run_tests, "inspect_repo_fingerprint", return_value=_dummy_fingerprint(str(repo.resolve()))),
+            ):
+                rc_mismatch = self._run_main_isolated(
+                    root,
                     [
                         "--target-repo", str(repo),
                         "--mc-version", "1.21.11",
                         "--suite", "core_smoke",
                         "--launch-spec", str(bad_spec),
                         "--report-dir", str(report_dir),
-                    ]
+                    ],
                 )
                 self.assertEqual(rc_mismatch, 2)
                 export_mock.assert_not_called()
+                server_cls.assert_not_called()
 
-                rc_missing = run_tests.main(
+                rc_missing = self._run_main_isolated(
+                    root,
                     [
                         "--target-repo", str(repo),
                         "--mc-version", "1.21.11",
                         "--suite", "core_smoke",
                         "--launch-spec", str(root / "missing.json"),
                         "--report-dir", str(report_dir),
-                    ]
+                    ],
                 )
                 self.assertEqual(rc_missing, 2)
                 export_mock.assert_not_called()
+                server_cls.assert_not_called()
+
+    def test_launch_spec_rejects_other_worktree_and_minimal_target(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo_a = root / "worktree-a"
+            paths_a = self._create_fake_worktree(repo_a, "26.4.1")
+            fp_a = _dummy_fingerprint(str(repo_a.resolve()))
+            spec_a = root / "spec-a.json"
+            self._write_valid_spec(spec_a, repo_a, paths_a, mc_version="26.4.1", repo_fp=fp_a)
+
+            # 1) 仅有 settings.json 的临时目标目录 B，绝不能复用 A 的规格启动
+            repo_minimal = root / "minimal-b"
+            repo_minimal.mkdir()
+            (repo_minimal / "settings.json").write_text(json.dumps({"versions": ["26.4.1"]}), encoding="utf-8")
+            report_min = root / "report-min"
+            with (
+                mock.patch.object(run_tests, "ManagedServer") as server_cls,
+                mock.patch.object(run_tests, "inspect_repo_fingerprint", return_value=_dummy_fingerprint(str(repo_minimal.resolve()))),
+            ):
+                rc_min = self._run_main_isolated(
+                    root,
+                    [
+                        "--target-repo", str(repo_minimal),
+                        "--mc-version", "26.4.1",
+                        "--suite", "core_smoke",
+                        "--launch-spec", str(spec_a),
+                        "--report-dir", str(report_min),
+                    ],
+                )
+            self.assertEqual(rc_min, 2)
+            server_cls.assert_not_called()
+            payload_min = json.loads((report_min / "report.json").read_text(encoding="utf-8"))
+            self.assertEqual(payload_min["status"], "INFRA_ERROR")
+            self.assertIn("缺少平台目录", payload_min["error"]["message"])
+            self.assertEqual(payload_min["launch_spec"]["source"], "reused_launch_spec")
+
+            # 2) 同版但不同路径的工作树 C，projectDir 不等于目标平台目录 -> 必须拒绝
+            repo_c = root / "worktree-c"
+            self._create_fake_worktree(repo_c, "26.4.1")
+            report_c = root / "report-c"
+            with (
+                mock.patch.object(run_tests, "ManagedServer") as server_cls,
+                mock.patch.object(run_tests, "inspect_repo_fingerprint", return_value=_dummy_fingerprint(str(repo_c.resolve()))),
+            ):
+                rc_c = self._run_main_isolated(
+                    root,
+                    [
+                        "--target-repo", str(repo_c),
+                        "--mc-version", "26.4.1",
+                        "--suite", "core_smoke",
+                        "--launch-spec", str(spec_a),
+                        "--report-dir", str(report_c),
+                    ],
+                )
+            self.assertEqual(rc_c, 2)
+            server_cls.assert_not_called()
+            payload_c = json.loads((report_c / "report.json").read_text(encoding="utf-8"))
+            self.assertIn("projectDir", payload_c["error"]["message"])
+            self.assertIn("另一个工作树", payload_c["error"]["message"])
+
+    def test_launch_spec_rejects_missing_local_outputs_or_cross_repo_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo_a = root / "repo-a"
+            paths_a = self._create_fake_worktree(repo_a, "26.4.1")
+            repo_b = root / "repo-b"
+            paths_b = self._create_fake_worktree(repo_b, "26.4.1")
+            fp_a = _dummy_fingerprint(str(repo_a.resolve()))
+
+            # 1) classpath 夹带另一工作树的本地类目录 -> 拒绝
+            spec_cross_cp = root / "cross-cp.json"
+            self._write_valid_spec(
+                spec_cross_cp,
+                repo_a,
+                paths_a,
+                mc_version="26.4.1",
+                repo_fp=fp_a,
+                extra_overrides={
+                    "classpath": [
+                        str(paths_a["classes_dir"].resolve()),
+                        str(paths_a["resources_dir"].resolve()),
+                        str(paths_b["classes_dir"].resolve()),
+                        str(paths_a["carpet_jar"].resolve()),
+                    ]
+                },
+            )
+            # 2) -Dfabric.dli.config 指向另一工作树的 launch.cfg -> 拒绝
+            spec_cross_dli = root / "cross-dli.json"
+            self._write_valid_spec(
+                spec_cross_dli,
+                repo_a,
+                paths_a,
+                mc_version="26.4.1",
+                repo_fp=fp_a,
+                extra_overrides={"jvmArgs": [f"-Dfabric.dli.config={paths_b['launch_cfg'].resolve()}"]},
+            )
+            # 3) classpath 缺少本地 resources 目录 -> 拒绝
+            spec_no_res = root / "no-res.json"
+            self._write_valid_spec(
+                spec_no_res,
+                repo_a,
+                paths_a,
+                mc_version="26.4.1",
+                repo_fp=fp_a,
+                extra_overrides={
+                    "classpath": [
+                        str(paths_a["classes_dir"].resolve()),
+                        str(paths_a["carpet_jar"].resolve()),
+                    ]
+                },
+            )
+
+            for name, sp in (("cross_cp", spec_cross_cp), ("cross_dli", spec_cross_dli), ("no_res", spec_no_res)):
+                with self.subTest(case=name):
+                    rep = root / f"rep-{name}"
+                    with (
+                        mock.patch.object(run_tests, "ManagedServer") as server_cls,
+                        mock.patch.object(run_tests, "inspect_repo_fingerprint", return_value=fp_a),
+                    ):
+                        rc = self._run_main_isolated(
+                            root,
+                            [
+                                "--target-repo", str(repo_a),
+                                "--mc-version", "26.4.1",
+                                "--suite", "core_smoke",
+                                "--launch-spec", str(sp),
+                                "--report-dir", str(rep),
+                            ],
+                        )
+                    self.assertEqual(rc, 2)
+                    server_cls.assert_not_called()
+
+    def test_launch_spec_rejects_stale_repo_or_build_fingerprint_and_legacy_spec(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            paths = self._create_fake_worktree(repo, "26.4.1")
+            fp_v1 = _dummy_fingerprint(str(repo.resolve()))
+            spec_path = root / "spec.json"
+            spec_data = self._write_valid_spec(spec_path, repo, paths, mc_version="26.4.1", repo_fp=fp_v1)
+
+            # 1) 旧版规格缺少指纹元数据 -> 拒绝
+            legacy_spec = root / "legacy.json"
+            legacy_data = dict(spec_data)
+            legacy_data.pop("targetRepoFingerprint")
+            legacy_data.pop("buildInputsSha256")
+            legacy_spec.write_text(json.dumps(legacy_data), encoding="utf-8")
+
+            with (
+                mock.patch.object(run_tests, "ManagedServer") as server_cls,
+                mock.patch.object(run_tests, "inspect_repo_fingerprint", return_value=fp_v1),
+            ):
+                rc_legacy = self._run_main_isolated(
+                    root,
+                    [
+                        "--target-repo", str(repo),
+                        "--mc-version", "26.4.1",
+                        "--suite", "core_smoke",
+                        "--launch-spec", str(legacy_spec),
+                        "--report-dir", str(root / "rep-legacy"),
+                    ],
+                )
+            self.assertEqual(rc_legacy, 2)
+            server_cls.assert_not_called()
+
+            # 2) 工作区源码变化（working_tree_sha256 改变）-> 拒绝
+            fp_dirty = RepoFingerprint(
+                path=str(repo.resolve()),
+                branch="main",
+                head_sha=fp_v1.head_sha,
+                head_short_sha=fp_v1.head_short_sha,
+                head_subject=fp_v1.head_subject,
+                dirty=True,
+                dirty_files=[" M src/main/java/Demo.java"],
+                working_tree_sha256="deadbeef" * 8,
+            )
+            with (
+                mock.patch.object(run_tests, "ManagedServer") as server_cls,
+                mock.patch.object(run_tests, "inspect_repo_fingerprint", return_value=fp_dirty),
+            ):
+                rc_dirty = self._run_main_isolated(
+                    root,
+                    [
+                        "--target-repo", str(repo),
+                        "--mc-version", "26.4.1",
+                        "--suite", "core_smoke",
+                        "--launch-spec", str(spec_path),
+                        "--report-dir", str(root / "rep-dirty"),
+                    ],
+                )
+            self.assertEqual(rc_dirty, 2)
+            server_cls.assert_not_called()
+
+            # 3) 依赖配置（versions/26.4.1/gradle.properties）变更 -> buildInputsSha256 失配拒绝
+            (repo / "versions" / "26.4.1" / "gradle.properties").write_text("carpet_version=26.4.2\n", encoding="utf-8")
+            with (
+                mock.patch.object(run_tests, "ManagedServer") as server_cls,
+                mock.patch.object(run_tests, "inspect_repo_fingerprint", return_value=fp_v1),
+            ):
+                rc_dep = self._run_main_isolated(
+                    root,
+                    [
+                        "--target-repo", str(repo),
+                        "--mc-version", "26.4.1",
+                        "--suite", "core_smoke",
+                        "--launch-spec", str(spec_path),
+                        "--report-dir", str(root / "rep-dep"),
+                    ],
+                )
+            self.assertEqual(rc_dep, 2)
+            server_cls.assert_not_called()
+
+    def test_launch_spec_reuses_valid_same_worktree_spec_and_records_provenance(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            paths = self._create_fake_worktree(repo, "26.4.1", carpet_jar_name="carpet-26.4.1.jar")
+            fp = _dummy_fingerprint(str(repo.resolve()))
+            spec_path = root / "valid-spec.json"
+            self._write_valid_spec(spec_path, repo, paths, mc_version="26.4.1", repo_fp=fp)
+            report_dir = root / "report-ok"
+
+            fake_server = mock.MagicMock()
+            fake_server.mc_port = 25565
+            fake_server.rcon_port = 25575
+            fake_server.tail_logs.return_value = []
+            fake_suite_run = SuiteRunResult(
+                results=[
+                    CaseResult(
+                        case_id="SMOKE-01",
+                        title="smoke",
+                        status="PASS",
+                        outcome_kind="passed",
+                        duration_sec=0.01,
+                        expect_failure=False,
+                    )
+                ],
+                infra_error=None,
+            )
+
+            with (
+                mock.patch.object(run_tests, "export_launch_spec") as export_mock,
+                mock.patch.object(run_tests, "ManagedServer", return_value=fake_server) as server_cls,
+                mock.patch.object(run_tests, "run_cases", return_value=fake_suite_run),
+                mock.patch.object(run_tests, "inspect_repo_fingerprint", return_value=fp),
+            ):
+                rc = self._run_main_isolated(
+                    root,
+                    [
+                        "--target-repo", str(repo),
+                        "--mc-version", "26.4.1",
+                        "--suite", "core_smoke",
+                        "--case", "SMOKE-01",
+                        "--launch-spec", str(spec_path),
+                        "--report-dir", str(report_dir),
+                    ],
+                )
+
+            self.assertEqual(rc, 0)
+            export_mock.assert_not_called()
+            server_cls.assert_called_once()
+            fake_server.start.assert_called_once()
+
+            payload = json.loads((report_dir / "report.json").read_text(encoding="utf-8"))
+            md_text = (report_dir / "report.md").read_text(encoding="utf-8")
+            self.assertEqual(payload["status"], "PASSED")
+            self.assertEqual(payload["launch_spec"]["source"], "reused_launch_spec")
+            self.assertEqual(Path(payload["launch_spec"]["project_dir"]), paths["project_dir"].resolve())
+            self.assertEqual(payload["launch_spec"]["runtime_deps"]["carpet"], "carpet-26.4.1.jar")
+            self.assertIn("reused_launch_spec", md_text)
+            self.assertIn("carpet-26.4.1.jar", md_text)
+
+
+class TestP2F21CleanupVerification(unittest.TestCase):
+    """校验 F21-03 的 finally 清理读回断言不会静默吞掉 gamerule pvp 恢复失败。"""
+
+    def _run_f21_03(
+        self,
+        *,
+        initial_pvp: int,
+        fail_restore: bool = False,
+        idempotent_zero_on_same: bool = False,
+        fail_mid_attack: bool = False,
+    ):
+        state = {"pvp": initial_pvp, "rule": "false", "hp": 1000, "owner": None, "kind": "", "set_calls": 0}
+        tick_counter = [100]
+
+        def _handler(cmd: str, _wrapped: bool):
+            if cmd == "time query gametime":
+                tick_counter[0] += 5
+                return (f"The time is {tick_counter[0]}", 1, tick_counter[0])
+            if cmd == "gamerule pvp":
+                return (f"Gamerule pvp is currently set to: {str(bool(state['pvp'])).lower()}", 1, state["pvp"])
+            if cmd.startswith("gamerule pvp "):
+                target = 1 if cmd.endswith("true") else 0
+                state["set_calls"] += 1
+                # 第 3 次设为 finally 恢复（或主循环失败后第 2 次设为 finally 恢复）
+                is_restore_call = (state["set_calls"] >= 3) or (fail_mid_attack and state["set_calls"] >= 2)
+                if fail_restore and is_restore_call:
+                    return ("Failed to update gamerule pvp", 0, 0)
+                if idempotent_zero_on_same and state["pvp"] == target:
+                    return ("Gamerule pvp is already set to that value", 0, 0)
+                state["pvp"] = target
+                return (f"Gamerule pvp is now set to: {str(bool(target)).lower()}", 1, target)
+            if cmd.startswith("carpet disablePlayerAttackingTamedMobs "):
+                val = cmd.split()[-1]
+                state["rule"] = val
+                return (f"disablePlayerAttackingTamedMobs: {val}", 1, 1)
+            if cmd.startswith("summon "):
+                parts = cmd.split()
+                state["kind"] = parts[1]
+                state["hp"] = 1000
+                state["owner"] = None
+                return ("Summoned", 1, 1)
+            if " Owner set from entity " in cmd:
+                state["owner"] = cmd.split(" Owner set from entity ", 1)[1].split()[0]
+                return ("Modified", 1, 1)
+            if " data get entity " in f" {cmd} " and cmd.endswith(" Tame"):
+                return ("Tame", 1, 1 if state["owner"] else 0)
+            if cmd.endswith(" Health 100"):
+                return ("Health", 1, state["hp"])
+            if cmd.startswith("damage "):
+                if fail_mid_attack and state["pvp"] == 1 and state["rule"] == "true":
+                    # 人为让主体断言失败（模拟业务异常在 pvp=true 期间中断）
+                    state["hp"] -= 200
+                    return ("Dealt unexpected damage", 1, 1)
+                source = cmd.split(" 2 ", 1)[1]
+                blocked = False
+                if state["rule"] == "true" and source == "player_attack by f21owner" and state["owner"]:
+                    if state["owner"] == "f21owner":
+                        blocked = True
+                    elif state["owner"] == "f21other":
+                        blocked = not bool(state["pvp"])
+                if not blocked:
+                    state["hp"] -= 200
+                    return ("Applied damage", 1, 1)
+                return ("Blocked damage", 0, 0)
+            return ("ok", 1, 1)
+
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td)
+            (run_dir / RUN_OWNER_FILENAME).write_text(json.dumps({"mc_version": "26.4.1"}), encoding="utf-8")
+            server = _FakeServer(_FakeRcon(_handler))
+            server.run_dir = run_dir
+            spec = next(c for c in f21.SUITE.cases if c.case_id == "F21-03")
+            return run_cases(server, [spec])
+
+    def test_f21_03_cleanup_failure_is_reported_not_swallowed(self) -> None:
+        suite_run = self._run_f21_03(initial_pvp=1, fail_restore=True)
+        res = suite_run.results[0]
+        self.assertEqual(res.status, "FAIL")
+        self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 1)
+        self.assertIn("清理恢复失败", res.message)
+        self.assertIn("expected=1, actual=0", res.message)
+
+    def test_f21_03_cleanup_idempotent_zero_success_passes_when_readback_matches(self) -> None:
+        suite_run = self._run_f21_03(initial_pvp=0, fail_restore=False, idempotent_zero_on_same=True)
+        res = suite_run.results[0]
+        self.assertEqual(res.status, "PASS")
+        self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 0)
+
+    def test_f21_03_preserves_primary_failure_and_reports_cleanup_failure(self) -> None:
+        suite_run = self._run_f21_03(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
+        res = suite_run.results[0]
+        self.assertEqual(res.status, "FAIL")
+        self.assertEqual(determine_exit_code(suite_run.results, suite_run.infra_error), 1)
+        self.assertIn("清理恢复失败", res.message)
+        self.assertIn("expected=0, actual=1", res.message)
+        self.assertIn("同时清理恢复失败", res.message)
 
 
 if __name__ == "__main__":

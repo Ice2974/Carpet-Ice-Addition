@@ -11,7 +11,7 @@ MANUAL（维护者）：旧版另在开启 PVP 的测试服由主人和其他玩
 
 import json
 
-from harness.assertions import assert_equal
+from harness.assertions import TestAssertionError, assert_equal
 from harness.runner import SuiteRegistry, TestContext
 from harness.server import RUN_OWNER_FILENAME
 
@@ -147,6 +147,20 @@ def _attack(ctx: TestContext, xyz: str, kind: str, owner: str | None, source: st
         _cleanup(ctx, xyz)
 
 
+def _set_pvp(ctx: TestContext, enabled: bool, *, note_prefix: str = "") -> None:
+    # 26.3 起重复设置相同 gamerule 值返回 success=0，随后统一读回校验实际生效值。
+    outcome = ctx.exec_result(f"gamerule pvp {str(enabled).lower()}")
+    actual = ctx.rcon_expect_success("gamerule pvp").result
+    expected = int(enabled)
+    if actual != expected:
+        prefix = f"{note_prefix}: " if note_prefix else ""
+        raise TestAssertionError(
+            f"{prefix}gamerule pvp 未生效: expected={expected}, actual={actual}, feedback={outcome.feedback!r}",
+            channel="brigadier",
+            details={"expected": expected, "actual": actual, "feedback": outcome.feedback},
+        )
+
+
 @SUITE.case("F21-03", title="PVP 与驯服归属决定玩家对狼和马的实际伤害")
 def pets(ctx: TestContext) -> None:
     pos = ctx.alloc_pos(dx=6, dz=6)
@@ -157,13 +171,12 @@ def pets(ctx: TestContext) -> None:
     original = ctx.rcon_expect_success("gamerule pvp").result if toggle else 0
     rule = "disablePlayerAttackingTamedMobs"
     attack = "player_attack by f21owner"
+    primary_exc: BaseException | None = None
     try:
         with ctx.frozen_ticks():
             for pvp in (True, False) if toggle else (False,):
                 if toggle:
-                    # 26.3 起重复设置相同 gamerule 值返回 success=0，随后统一校验实际生效值。
-                    ctx.exec_result(f"gamerule pvp {str(pvp).lower()}")
-                    ctx.rcon_expect_success("gamerule pvp", expected_result=int(pvp))
+                    _set_pvp(ctx, pvp)
                 for kind in ("wolf", "horse"):
                     ctx.set_carpet_rule(rule, "false", "false")
                     _attack(ctx, pos.xyz, kind, "f21owner", attack, False)
@@ -172,9 +185,24 @@ def pets(ctx: TestContext) -> None:
                     _attack(ctx, pos.xyz, kind, "f21other", attack, not pvp)
                     _attack(ctx, pos.xyz, kind, None, attack, False)
                     _attack(ctx, pos.xyz, kind, "f21owner", "generic", False)
+    except BaseException as exc:
+        primary_exc = exc
+        raise
     finally:
         if toggle:
-            ctx.exec_result(f"gamerule pvp {str(bool(original)).lower()}")
+            try:
+                _set_pvp(ctx, bool(original), note_prefix="清理恢复失败")
+            except TestAssertionError as cleanup_exc:
+                if primary_exc is not None:
+                    raise TestAssertionError(
+                        f"{primary_exc}；同时{cleanup_exc}",
+                        channel=getattr(primary_exc, "channel", cleanup_exc.channel),
+                        details={
+                            "primary_error": str(primary_exc),
+                            "cleanup_error": cleanup_exc.details,
+                        },
+                    ) from primary_exc
+                raise
 
 
 @SUITE.case(

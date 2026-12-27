@@ -42,7 +42,7 @@
 | `--report-dir` | `.tmp/ingame-test/<run-id>/report` | 自定义 `report.json` 与 `report.md` 输出目录 |
 | `--keep-workdir` | 关闭 | 结束后保留 `.tmp/ingame-test/<run-id>/server/` 隔离存档供排查 |
 | `--startup-timeout` | `120` | 无头服务端就绪等待超时（秒） |
-| `--launch-spec` | 空 | 复用已导出的 `launch-spec.json`（校验 `mcVersion` 与必要字段后跳过重复 Gradle 导出） |
+| `--launch-spec` | 空 | 复用已导出的 `launch-spec.json`；会严格校验 `mcVersion`、`projectDir` 与目标工作树平台目录一致、本地类/资源输出目录存在且位于 classpath 内、以及目标仓库源码/构建指纹一致，源码或依赖变更后须不传该参数重新导出 |
 
 **进程退出码与报告状态约定**：
 - `0`（`PASSED`）：全部选中用例均已执行且全部通过（正向 `PASS` + 受控反向 `PASS:NEG`），且最终服务端存活与 RCON 探针检查通过。
@@ -146,6 +146,7 @@ def test_negative(ctx: TestContext) -> None:
 
 每次运行默认在 `.tmp/ingame-test/<run-id>/report/` 下生成 `report.json` 与 `report.md`（即使服务端启动失败、客户端初始化失败或收到中断信号也会写入结构化错误报告）。报告包含：
 - 被测仓库（`target_repo`）完整路径、分支、基准 commit 完整 SHA 与提交标题、全部未提交文件清单及 `working_tree_sha256` 源码指纹；
+- 启动规格溯源（`launch_spec`）：来源（`gradle_export` 或 `reused_launch_spec`）、规格文件路径、平台构建目录、构建输入指纹及关键运行期依赖 JAR 摘要；
 - 正向用例（`PASS`/`FAIL`/`ERROR`）与受控反向验证（`PASS:NEG` 对比真正失败）的分栏汇总；
 - 失败定位上下文（失败通道、详情、最近命令历史、服务端日志切片与玩家聊天快照）；
 - 显式分离的「未自动化 / 需人工实机验收清单」。

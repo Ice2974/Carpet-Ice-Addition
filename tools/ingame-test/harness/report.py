@@ -39,6 +39,25 @@ def _format_repo_md_lines(label: str, fp: RepoFingerprint) -> list[str]:
     return lines
 
 
+def _format_launch_spec_md_lines(launch_spec: Optional[dict[str, Any]]) -> list[str]:
+    if not launch_spec:
+        return []
+    source = launch_spec.get("source") or "unknown"
+    spec_path = launch_spec.get("spec_path") or ""
+    lines = [f"- **启动规格来源**：`{source}`（`{spec_path}`）"]
+    project_dir = launch_spec.get("project_dir")
+    if project_dir:
+        lines.append(f"  - 平台构建目录：`{project_dir}`")
+    build_fp = launch_spec.get("build_inputs_sha256")
+    if build_fp:
+        lines.append(f"  - 构建输入指纹：`{build_fp[:16]}...`")
+    runtime_deps = launch_spec.get("runtime_deps")
+    if isinstance(runtime_deps, dict) and runtime_deps:
+        deps_text = ", ".join(f"{k}=`{v}`" for k, v in runtime_deps.items())
+        lines.append(f"  - 关键运行期依赖：{deps_text}")
+    return lines
+
+
 def write_reports(
     report_dir: Path,
     *,
@@ -52,6 +71,7 @@ def write_reports(
     client_backend: str,
     exit_code: int,
     infra_error: Optional[dict[str, Any]] = None,
+    launch_spec: Optional[dict[str, Any]] = None,
 ) -> tuple[Path, Path]:
     """写入测试执行的 report.json 与 report.md 并返回两者路径。"""
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -80,6 +100,7 @@ def write_reports(
         "description": suite_description,
         "mc_version": mc_version,
         "client_backend": client_backend,
+        "launch_spec": launch_spec,
         "target_repo": asdict(target_repo),
         "tool_repo": asdict(tool_repo),
         "summary": {
@@ -116,6 +137,7 @@ def write_reports(
         f"- **生成时间**：{payload['generated_at']}",
         f"- **目标平台**：MC `{mc_version}`",
         f"- **无头客户端后端**：`{client_backend}`",
+        *_format_launch_spec_md_lines(launch_spec),
         *_format_repo_md_lines("被测仓库（Target Repo）", target_repo),
         f"- **工具仓库（Tool Repo）**：`{tool_repo.path}`（分支 `{tool_repo.branch}` @ `{tool_repo.head_short_sha}`）",
         f"- **执行汇总**：总计 **{total}**｜已执行 **{executed}**｜未执行 **{not_run}**｜通过 **{passed}**｜失败 **{failed}**｜异常 **{errored}**"
@@ -226,6 +248,7 @@ def write_infra_error_report(
     error_message: str,
     exit_code: int,
     recent_server_logs: Optional[list[str]] = None,
+    launch_spec: Optional[dict[str, Any]] = None,
 ) -> tuple[Path, Path]:
     """在启动失败、客户端初始化失败或运行中断时输出结构化基础设施错误报告。"""
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -237,6 +260,7 @@ def write_infra_error_report(
         "suite": suite_name,
         "mc_version": mc_version,
         "client_backend": client_backend,
+        "launch_spec": launch_spec,
         "target_repo": asdict(target_repo),
         "tool_repo": asdict(tool_repo),
         "error": {
@@ -257,6 +281,7 @@ def write_infra_error_report(
         f"- **失败阶段**：`{stage}`",
         f"- **目标平台**：MC `{mc_version}`",
         f"- **无头客户端后端**：`{client_backend}`",
+        *_format_launch_spec_md_lines(launch_spec),
         *_format_repo_md_lines("被测仓库（Target Repo）", target_repo),
         "",
         "## 错误详情",

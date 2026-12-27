@@ -88,6 +88,7 @@ gradle.projectsEvaluated { g ->
             def spec = [
                     projectPath   : targetProject.path,
                     mcVersion     : targetProject.name,
+                    rootDir       : g.rootProject.projectDir.absolutePath,
                     projectDir    : targetProject.projectDir.absolutePath,
                     javaExecutable: javaExecutable,
                     mainClass     : mainClassName,
