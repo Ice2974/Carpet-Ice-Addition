@@ -646,11 +646,7 @@ public final class KillItemCommand {
             String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             String displayName = itemEntity.hasCustomName()
                     ? itemEntity.getCustomName().getString()
-//#if MC<260000
                     : stack.getHoverName().getString();
-//#else
-//$$                     : stack.getDisplayName().getString();
-//#endif
             String summaryKey = itemId + "|" + displayName;
 
             SummaryEntry entry = this.summaryEntries.computeIfAbsent(summaryKey, key -> new SummaryEntry(itemId, displayName));
