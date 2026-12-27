@@ -37,7 +37,7 @@ from .ticks import query_gametime
 
 RUN_OWNER_FILENAME = ".cia-run-owner.json"
 SERVER_OWNER_FILENAME = ".cia-server-owner.json"
-LAUNCH_SPEC_SCHEMA_VERSION = 2
+LAUNCH_SPEC_SCHEMA_VERSION = 3
 _BUILD_INPUT_COMMON_FILES = (
     "settings.json",
     "gradle.properties",
@@ -47,8 +47,8 @@ _BUILD_INPUT_COMMON_FILES = (
 )
 _RUNTIME_DEP_PATTERNS = (
     ("fabric_loader", re.compile(r"^fabric-loader-[0-9].*\.jar$")),
-    ("fabric_api", re.compile(r"^fabric-api-[0-9].*\.jar$")),
-    ("carpet", re.compile(r"^carpet-[0-9].*\.jar$")),
+    ("fabric_api", re.compile(r"^fabric-api-(?:[0-9a-fA-F]{8}-)?[0-9].*\.jar$")),
+    ("carpet", re.compile(r"^carpet-(?:[0-9a-fA-F]{8}-)?[0-9].*\.jar$")),
     ("minecraft", re.compile(r"^minecraft-merged-.*\.jar$")),
 )
 _SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -330,9 +330,10 @@ def _compute_working_tree_sha256(repo_dir: Path, dirty_lines: list[str]) -> str:
         capture_output=True,
         timeout=20,
     )
-    if diff_proc.returncode == 0:
-        digest.update(b"DIFF\n")
-        digest.update(diff_proc.stdout)
+    if diff_proc.returncode != 0:
+        return "<unknown>"
+    digest.update(b"DIFF\n")
+    digest.update(diff_proc.stdout)
 
     for line in sorted(dirty_lines):
         if line.startswith("?? "):
@@ -343,7 +344,7 @@ def _compute_working_tree_sha256(repo_dir: Path, dirty_lines: list[str]) -> str:
                 try:
                     digest.update(target.read_bytes())
                 except OSError:
-                    digest.update(b"<unreadable>")
+                    return "<unknown>"
     return digest.hexdigest()
 
 
@@ -370,6 +371,8 @@ def inspect_repo_fingerprint(repo_dir: Path) -> RepoFingerprint:
     status_out = _git("status", "--porcelain=v1", "-uall")
     dirty_lines = [line for line in status_out.splitlines() if line.strip()] if status_out != "<unknown>" else []
     wt_hash = _compute_working_tree_sha256(resolved, dirty_lines) if dirty_lines else "clean"
+    if status_out == "<unknown>":
+        wt_hash = "<unknown>"
     return RepoFingerprint(
         path=repo_str,
         branch=branch,
@@ -435,6 +438,32 @@ def compute_build_inputs_sha256(target_repo: Path, mc_version: str) -> str:
     return digest.hexdigest()
 
 
+def compute_build_outputs_sha256(project_dir: Path) -> str:
+    """按相对路径和文件内容校验实际加载的类与资源，避免切回旧提交后复用其他构建结果。"""
+    digest = hashlib.sha256()
+
+    def fail_walk(exc: OSError) -> None:
+        raise exc
+
+    try:
+        for output in ("build/classes/java/main", "build/resources/main"):
+            root = project_dir / output
+            for directory, dirs, files in os.walk(root, onerror=fail_walk):
+                dirs.sort()
+                for name in [*dirs, *files]:
+                    path = Path(directory) / name
+                    if _is_reparse_or_symlink(path):
+                        raise ServerLifecycleError(f"构建输出包含链接，无法可靠校验: {path}")
+                for name in sorted(files):
+                    path = Path(directory) / name
+                    digest.update(path.relative_to(project_dir).as_posix().encode("utf-8"))
+                    digest.update(b"\0")
+                    digest.update(hashlib.sha256(path.read_bytes()).digest())
+    except OSError as exc:
+        raise ServerLifecycleError(f"读取平台构建输出失败: {exc}") from exc
+    return digest.hexdigest()
+
+
 def extract_launch_spec_runtime_deps(launch_spec: dict[str, Any]) -> dict[str, str]:
     """从启动规格 classpath 提取关键运行期依赖 JAR 名称，供测试报告溯源。"""
     deps: dict[str, str] = {}
@@ -469,6 +498,7 @@ def build_launch_spec_metadata(
         "exported_at": str(launch_spec.get("exportedAt") or ""),
         "schema_version": launch_spec.get("schemaVersion"),
         "build_inputs_sha256": str(launch_spec.get("buildInputsSha256") or ""),
+        "build_outputs_sha256": str(launch_spec.get("buildOutputsSha256") or ""),
         "repo_head_sha": str(repo_fp.get("head_sha") or ""),
         "repo_working_tree_sha256": str(repo_fp.get("working_tree_sha256") or ""),
         "runtime_deps": extract_launch_spec_runtime_deps(launch_spec),
@@ -544,6 +574,7 @@ def load_and_validate_launch_spec(
     target_repo: Path,
     mc_version: str,
     target_fp: RepoFingerprint,
+    fresh_export: bool = False,
 ) -> dict[str, Any]:
     """加载并严格校验启动规格，防止跨工作树串用、缺失本地构建产物或复用过期依赖。"""
     resolved_spec = spec_path.resolve()
@@ -555,6 +586,12 @@ def load_and_validate_launch_spec(
         raise ServerLifecycleError(f"无法解析启动规格文件 {resolved_spec}: {exc}") from exc
     if not isinstance(spec, dict):
         raise ServerLifecycleError(f"启动规格顶层结构必须为 JSON 对象: {resolved_spec}")
+    schema = spec.get("schemaVersion")
+    if type(schema) is not int or schema != LAUNCH_SPEC_SCHEMA_VERSION:
+        raise ServerLifecycleError(
+            f"不支持的启动规格 schemaVersion={schema!r}，需要版本 {LAUNCH_SPEC_SCHEMA_VERSION}，"
+            "请移除 --launch-spec 重新导出"
+        )
 
     if spec.get("mcVersion") != mc_version:
         raise ServerLifecycleError(
@@ -707,12 +744,17 @@ def load_and_validate_launch_spec(
 
     spec_head = str(spec_repo_fp.get("head_sha") or "<unknown>")
     spec_wt = str(spec_repo_fp.get("working_tree_sha256") or "")
-    if target_fp.head_sha != "<unknown>" or spec_head != "<unknown>":
-        if spec_head != target_fp.head_sha or spec_wt != target_fp.working_tree_sha256:
-            raise ServerLifecycleError(
-                f"目标仓库提交或工作区源码相对启动规格导出时已变化，拒绝复用过期启动规格（请移除 --launch-spec 重新导出）: "
-                f"spec=({spec_head[:8]}, wt={spec_wt[:16]}), current=({target_fp.head_sha[:8]}, wt={target_fp.working_tree_sha256[:16]})"
-            )
+    if not fresh_export and any(
+        value in ("", "<unknown>") for value in (target_fp.head_sha, target_fp.working_tree_sha256)
+    ):
+        raise ServerLifecycleError("无法确认目标仓库 Git 指纹，请移除 --launch-spec 重新导出")
+    if spec_head != target_fp.head_sha or spec_wt != target_fp.working_tree_sha256:
+        raise ServerLifecycleError(
+            f"目标仓库提交或工作区源码相对启动规格导出时已变化，拒绝复用过期启动规格（请移除 --launch-spec 重新导出）: "
+            f"spec=({spec_head[:8]}, wt={spec_wt[:16]}), current=({target_fp.head_sha[:8]}, wt={target_fp.working_tree_sha256[:16]})"
+        )
+    if spec.get("buildOutputsSha256") != compute_build_outputs_sha256(expected_project_dir):
+        raise ServerLifecycleError("平台类或资源输出指纹缺失或已变化，请移除 --launch-spec 重新导出")
 
     return spec
 
@@ -774,6 +816,7 @@ def export_launch_spec(
         "working_tree_sha256": fp.working_tree_sha256,
     }
     spec["buildInputsSha256"] = compute_build_inputs_sha256(resolved_target_repo, mc_version)
+    spec["buildOutputsSha256"] = compute_build_outputs_sha256(resolved_target_repo / "versions" / mc_version)
     spec_output.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     return load_and_validate_launch_spec(
@@ -781,6 +824,7 @@ def export_launch_spec(
         target_repo=resolved_target_repo,
         mc_version=mc_version,
         target_fp=fp,
+        fresh_export=True,
     )
 
 

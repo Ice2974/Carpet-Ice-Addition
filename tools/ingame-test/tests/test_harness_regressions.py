@@ -51,9 +51,13 @@ from harness.server import (
     RUN_OWNER_FILENAME,
     SERVER_OWNER_FILENAME,
     RepoFingerprint,
+    ServerLifecycleError,
     UnsafeDeletionError,
     compute_build_inputs_sha256,
+    compute_build_outputs_sha256,
     create_isolated_run_dir,
+    extract_launch_spec_runtime_deps,
+    load_and_validate_launch_spec,
     safe_remove_owned_dir,
     validate_mc_version,
 )
@@ -1270,6 +1274,7 @@ class TestLaunchSpecReuse(unittest.TestCase):
                 "working_tree_sha256": fp.working_tree_sha256,
             },
             "buildInputsSha256": compute_build_inputs_sha256(repo_dir, mc_version),
+            "buildOutputsSha256": compute_build_outputs_sha256(paths["project_dir"]),
         }
         if extra_overrides:
             spec.update(extra_overrides)
@@ -1281,6 +1286,65 @@ class TestLaunchSpecReuse(unittest.TestCase):
         fake_tool_root.mkdir(parents=True, exist_ok=True)
         with mock.patch.object(run_tests, "TOOL_ROOT", fake_tool_root):
             return run_tests.main(argv)
+
+    def test_rejects_changed_outputs_with_same_git_fingerprint(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            paths = self._create_fake_worktree(repo)
+            spec = Path(td) / "spec.json"
+            fp = _dummy_fingerprint(str(repo))
+            for key, name in (("classes_dir", "Example.class"), ("resources_dir", "fabric.mod.json")):
+                with self.subTest(output=key):
+                    output = paths[key] / name
+                    output.write_bytes(b"A")
+                    self._write_valid_spec(spec, repo, paths, repo_fp=fp)
+                    output.write_bytes(b"B")
+                    with self.assertRaisesRegex(ServerLifecycleError, "输出指纹"):
+                        load_and_validate_launch_spec(spec, target_repo=repo, mc_version="26.4.1", target_fp=fp)
+                    output.write_bytes(b"A")
+                    output.rename(output.with_suffix(".renamed"))
+                    with self.assertRaisesRegex(ServerLifecycleError, "输出指纹"):
+                        load_and_validate_launch_spec(spec, target_repo=repo, mc_version="26.4.1", target_fp=fp)
+
+    def test_unknown_git_allows_only_fresh_export(self) -> None:
+        from dataclasses import replace
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            paths = self._create_fake_worktree(repo)
+            spec = Path(td) / "spec.json"
+            for field in ("head_sha", "working_tree_sha256"):
+                with self.subTest(field=field):
+                    fp = replace(_dummy_fingerprint(str(repo)), **{field: "<unknown>"})
+                    self._write_valid_spec(spec, repo, paths, repo_fp=fp)
+                    load_and_validate_launch_spec(spec, target_repo=repo, mc_version="26.4.1", target_fp=fp, fresh_export=True)
+                    with self.assertRaisesRegex(ServerLifecycleError, "Git 指纹"):
+                        load_and_validate_launch_spec(spec, target_repo=repo, mc_version="26.4.1", target_fp=fp)
+
+    def test_rejects_missing_legacy_and_unknown_schema(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            paths = self._create_fake_worktree(repo)
+            spec = Path(td) / "spec.json"
+            fp = _dummy_fingerprint(str(repo))
+            data = self._write_valid_spec(spec, repo, paths, repo_fp=fp)
+            for version in (None, 2, 999, str(LAUNCH_SPEC_SCHEMA_VERSION), float(LAUNCH_SPEC_SCHEMA_VERSION)):
+                with self.subTest(version=version):
+                    if version is None:
+                        data.pop("schemaVersion")
+                    else:
+                        data["schemaVersion"] = version
+                    spec.write_text(json.dumps(data), encoding="utf-8")
+                    with self.assertRaisesRegex(ServerLifecycleError, "schemaVersion"):
+                        load_and_validate_launch_spec(spec, target_repo=repo, mc_version="26.4.1", target_fp=fp)
+
+    def test_runtime_deps_recognize_loom_hash_and_exclude_submodules(self) -> None:
+        for prefix in ("", "db4807d3-", "1234abcd-"):
+            with self.subTest(prefix=prefix):
+                api = f"fabric-api-{prefix}0.110.5+1.21.4.jar"
+                carpet = f"carpet-{prefix}1.4.161.jar"
+                cp = [f"fabric-api-base-{prefix}0.4.52.jar", f"fabric-api-lookup-api-v1-{prefix}1.6.83.jar", api, carpet]
+                self.assertEqual(extract_launch_spec_runtime_deps({"classpath": cp}), {"fabric_api": api, "carpet": carpet})
 
     def test_launch_spec_rejects_missing_or_mismatched_version(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -1591,6 +1655,9 @@ class TestLaunchSpecReuse(unittest.TestCase):
             self.assertEqual(payload["launch_spec"]["source"], "reused_launch_spec")
             self.assertEqual(Path(payload["launch_spec"]["project_dir"]), paths["project_dir"].resolve())
             self.assertEqual(payload["launch_spec"]["runtime_deps"]["carpet"], "carpet-26.4.1.jar")
+            output_fp = compute_build_outputs_sha256(paths["project_dir"])
+            self.assertEqual(payload["launch_spec"]["build_outputs_sha256"], output_fp)
+            self.assertIn(output_fp[:16], md_text)
             self.assertIn("reused_launch_spec", md_text)
             self.assertIn("carpet-26.4.1.jar", md_text)
 
@@ -1668,6 +1735,18 @@ class TestP2F21CleanupVerification(unittest.TestCase):
             server.run_dir = run_dir
             spec = next(c for c in f21.SUITE.cases if c.case_id == "F21-03")
             return run_cases(server, [spec])
+
+    def test_f21_03_transport_error_survives_failed_restore(self) -> None:
+        with mock.patch.object(f21, "_attack", side_effect=RconTransportError("transport")):
+            run = self._run_f21_03(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
+        self.assertEqual(determine_exit_code(run.results, run.infra_error), 2)
+        self.assertEqual(run.results[0].failure_channel, "rcon_transport_error")
+        self.assertIn("清理恢复失败", run.results[0].traceback_text)
+
+    def test_f21_03_interrupt_survives_failed_restore(self) -> None:
+        with mock.patch.object(f21, "_attack", side_effect=KeyboardInterrupt()), self.assertRaises(KeyboardInterrupt) as caught:
+            self._run_f21_03(initial_pvp=0, fail_restore=True, fail_mid_attack=True)
+        self.assertIn("清理恢复失败", str(caught.exception.__cause__))
 
     def test_f21_03_cleanup_failure_is_reported_not_swallowed(self) -> None:
         suite_run = self._run_f21_03(initial_pvp=1, fail_restore=True)

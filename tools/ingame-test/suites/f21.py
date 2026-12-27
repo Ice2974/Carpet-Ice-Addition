@@ -193,7 +193,7 @@ def pets(ctx: TestContext) -> None:
             try:
                 _set_pvp(ctx, bool(original), note_prefix="清理恢复失败")
             except TestAssertionError as cleanup_exc:
-                if primary_exc is not None:
+                if isinstance(primary_exc, TestAssertionError):
                     raise TestAssertionError(
                         f"{primary_exc}；同时{cleanup_exc}",
                         channel=getattr(primary_exc, "channel", cleanup_exc.channel),
@@ -202,6 +202,9 @@ def pets(ctx: TestContext) -> None:
                             "cleanup_error": cleanup_exc.details,
                         },
                     ) from primary_exc
+                if primary_exc is not None:
+                    # 保留运行器依赖的异常类型，清理失败随异常链进入回溯。
+                    raise primary_exc from cleanup_exc
                 raise
 
 

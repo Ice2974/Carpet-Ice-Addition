@@ -51,6 +51,9 @@ def _format_launch_spec_md_lines(launch_spec: Optional[dict[str, Any]]) -> list[
     build_fp = launch_spec.get("build_inputs_sha256")
     if build_fp:
         lines.append(f"  - 构建输入指纹：`{build_fp[:16]}...`")
+    output_fp = launch_spec.get("build_outputs_sha256")
+    if output_fp:
+        lines.append(f"  - 类与资源输出指纹：`{output_fp[:16]}...`")
     runtime_deps = launch_spec.get("runtime_deps")
     if isinstance(runtime_deps, dict) and runtime_deps:
         deps_text = ", ".join(f"{k}=`{v}`" for k, v in runtime_deps.items())
