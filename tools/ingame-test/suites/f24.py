@@ -37,7 +37,8 @@ def arena(ctx):
     p = ctx.alloc_pos(dx=8, dy=42, dz=8)
     ctx.fill(p.offset(-7, -1, -7), p.offset(7, -1, 7), "stone")
     ctx.assert_block(p.offset(dy=-1), "stone")
-    day = ctx.rcon_expect_success("time query daytime").result
+    day_q = "time query minecraft:day" if mc(ctx) >= (26, 1) else "time query daytime"
+    day = ctx.rcon_expect_success(day_q).result
     try:
         # 加速等待，以游戏刻和实体状态为准，不以耗时评判优化效果。
         ctx.rcon_expect_success("tick rate 100")
@@ -60,35 +61,46 @@ def count(ctx, selector):
 @SUITE.case("F24-05", title="铁傀儡死亡额外粗铁与原版掉落门控")
 def drops(ctx: TestContext):
     loot = "minecraft:mob_drops" if mc(ctx) >= (1, 21, 11) else "doMobLoot"
-    with arena(ctx) as p, ctx.frozen_ticks():
-        def death(kind, ingot, raw):
-            items = nearby(p, "item")
-            assert_equal(count(ctx, items), 0)
-            ctx.rcon_expect_success(f'summon {kind} {p.xyz} {{Tags:["f24"]}}')
-            # 新加载区块内的实体需进入可查询状态。
-            ctx.step_ticks(2)
-            ctx.rcon_expect_success(f"kill @e[type={kind},tag=f24]", expected_result=1)
-            ctx.step_ticks(22)
-            for name, expected in (("iron_ingot", ingot), ("raw_iron", raw)):
-                target = nearby(p, "item", f',nbt={{Item:{{id:"minecraft:{name}"}}}}')
-                assert_equal(count(ctx, target), int(expected), note=name)
-                if expected:
-                    size = ctx.rcon_expect_success(
-                        f"data get entity {target[:-1]},limit=1] Item.count").result
-                    assert_equal(3 <= size <= 5, True, note=f"{name} 数量 {size}")
-            ctx.rcon(f"kill {items}")
-
-        ctx.set_carpet_rule(DROP, "false", "false")
-        death("iron_golem", True, False)
-        ctx.set_carpet_rule(DROP, "true", "false")
-        for _ in range(3):
-            death("iron_golem", True, True)
-        death("cow", False, False)
+    with arena(ctx) as p:
+        # 冻结前先确认强加载区块的实体段已就绪并可查询。
+        probe = f"@e[type=item,tag=f24_probe,x={p.x},y={p.y},z={p.z},distance=..4,limit=1]"
+        ctx.rcon_expect_success(
+            f'summon item {p.xyz} {{Tags:["f24_probe"],NoGravity:1b,Item:{{id:"minecraft:stone",count:1}}}}'
+        )
         try:
-            ctx.rcon_expect_success(f"gamerule {loot} false")
-            death("iron_golem", False, False)
+            until(ctx, lambda: (r := ctx.exec_result(f"data get entity {probe} Age")).success and r.result > 0,
+                  "区块实体刻未就绪")
         finally:
-            ctx.rcon_expect_success(f"gamerule {loot} true")
+            ctx.rcon("kill @e[tag=f24_probe]")
+        with ctx.frozen_ticks():
+            def death(kind, ingot, raw):
+                items = nearby(p, "item")
+                assert_equal(count(ctx, items), 0)
+                ctx.rcon_expect_success(f'summon {kind} {p.xyz} {{Tags:["f24"]}}')
+                # 新加载区块内的实体需进入可查询状态。
+                ctx.step_ticks(2)
+                ctx.rcon_expect_success(f"kill @e[type={kind},tag=f24]", expected_result=1)
+                ctx.step_ticks(22)
+                for name, expected in (("iron_ingot", ingot), ("raw_iron", raw)):
+                    target = nearby(p, "item", f',nbt={{Item:{{id:"minecraft:{name}"}}}}')
+                    assert_equal(count(ctx, target), int(expected), note=name)
+                    if expected:
+                        size = ctx.rcon_expect_success(
+                            f"data get entity {target[:-1]},limit=1] Item.count").result
+                        assert_equal(3 <= size <= 5, True, note=f"{name} 数量 {size}")
+                ctx.rcon(f"kill {items}")
+
+            ctx.set_carpet_rule(DROP, "false", "false")
+            death("iron_golem", True, False)
+            ctx.set_carpet_rule(DROP, "true", "false")
+            for _ in range(3):
+                death("iron_golem", True, True)
+            death("cow", False, False)
+            try:
+                ctx.rcon_expect_success(f"gamerule {loot} false")
+                death("iron_golem", False, False)
+            finally:
+                ctx.rcon_expect_success(f"gamerule {loot} true")
 
 
 def villager(ctx, p, name, data=""):
@@ -197,9 +209,16 @@ def panic(ctx: TestContext):
 # 公共桥接没有商人菜单接口。复用其锁定依赖，只连接本轮回环服。
 BUYER = """
 const [version, port, username] = process.argv.slice(1)
+const mc = require('minecraft-protocol')
 const data = require('minecraft-data')(version)
-const c = require('minecraft-protocol').createClient({
-  version, port: Number(port), host: '127.0.0.1', username, auth: 'offline'
+const protoVersion = mc.supportedVersions.includes(version) ? version : (data?.version?.minecraftVersion || version)
+const customPackets = protoVersion === '1.21.1' && data ? {
+  [data.version.majorVersion]: {
+    play: { toClient: { types: { packet_declare_recipes: 'restBuffer' } } }
+  }
+} : undefined
+const c = mc.createClient({
+  version: protoVersion, port: Number(port), host: '127.0.0.1', username, auth: 'offline', customPackets
 })
 c.on('position', p => c.write('teleport_confirm', {teleportId: p.teleportId}))
 c.once('position', () => {
@@ -207,9 +226,12 @@ c.once('position', () => {
 })
 c.on('chunk_batch_finished', () => c.write('chunk_batch_received', {chunksPerTick: 20}))
 c.on('ping', p => c.write('pong', {id: p.id}))
+const useEntityHasLocation = data.protocol.play.toServer.types.packet_use_entity[1].some(f => f.name === 'location')
 c.on('spawn_entity', p => {
   if (p.type === data.entitiesByName.villager.id)
-    c.write('use_entity', {target: p.entityId, mouse: 0, hand: 0, sneaking: false})
+    c.write('use_entity', useEntityHasLocation
+      ? {target: p.entityId, hand: 'main_hand', location: {x: 0, y: 0, z: 0}, sneaking: false}
+      : {target: p.entityId, mouse: 0, hand: 0, sneaking: false})
 })
 let menu
 c.once('trade_list', p => {

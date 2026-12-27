@@ -150,30 +150,31 @@ def _attack(ctx: TestContext, xyz: str, kind: str, owner: str | None, source: st
 @SUITE.case("F21-03", title="PVP 与驯服归属决定玩家对狼和马的实际伤害")
 def pets(ctx: TestContext) -> None:
     pos = ctx.alloc_pos(dx=6, dz=6)
-    ctx.spawn_fake_player("F21Owner", pos.offset(dx=2))
-    ctx.spawn_fake_player("F21Other", pos.offset(dx=4))
+    ctx.spawn_fake_player("f21owner", pos.offset(dx=2))
+    ctx.spawn_fake_player("f21other", pos.offset(dx=4))
     version = json.loads((ctx.server.run_dir / RUN_OWNER_FILENAME).read_text(encoding="utf-8"))["mc_version"]
     toggle = tuple(map(int, version.split("."))) >= (1, 21, 9)
     original = ctx.rcon_expect_success("gamerule pvp").result if toggle else 0
     rule = "disablePlayerAttackingTamedMobs"
-    attack = "player_attack by F21Owner"
+    attack = "player_attack by f21owner"
     try:
         with ctx.frozen_ticks():
             for pvp in (True, False) if toggle else (False,):
                 if toggle:
-                    ctx.rcon_expect_success(f"gamerule pvp {str(pvp).lower()}")
+                    # 26.3 起重复设置相同 gamerule 值返回 success=0，随后统一校验实际生效值。
+                    ctx.exec_result(f"gamerule pvp {str(pvp).lower()}")
                     ctx.rcon_expect_success("gamerule pvp", expected_result=int(pvp))
                 for kind in ("wolf", "horse"):
                     ctx.set_carpet_rule(rule, "false", "false")
-                    _attack(ctx, pos.xyz, kind, "F21Owner", attack, False)
+                    _attack(ctx, pos.xyz, kind, "f21owner", attack, False)
                     ctx.set_carpet_rule(rule, "true", "false")
-                    _attack(ctx, pos.xyz, kind, "F21Owner", attack, True)
-                    _attack(ctx, pos.xyz, kind, "F21Other", attack, not pvp)
+                    _attack(ctx, pos.xyz, kind, "f21owner", attack, True)
+                    _attack(ctx, pos.xyz, kind, "f21other", attack, not pvp)
                     _attack(ctx, pos.xyz, kind, None, attack, False)
-                    _attack(ctx, pos.xyz, kind, "F21Owner", "generic", False)
+                    _attack(ctx, pos.xyz, kind, "f21owner", "generic", False)
     finally:
         if toggle:
-            ctx.rcon_expect_success(f"gamerule pvp {str(bool(original)).lower()}")
+            ctx.exec_result(f"gamerule pvp {str(bool(original)).lower()}")
 
 
 @SUITE.case(
@@ -184,7 +185,7 @@ def pets(ctx: TestContext) -> None:
 )
 def detect_damage(ctx: TestContext) -> None:
     pos = ctx.alloc_pos(dx=6, dz=6)
-    ctx.spawn_fake_player("F21Probe", pos.offset(dx=2))
+    ctx.spawn_fake_player("f21probe", pos.offset(dx=2))
     ctx.set_carpet_rule("disablePlayerAttackingTamedMobs", "false", "false")
     with ctx.frozen_ticks():
-        _attack(ctx, pos.xyz, "wolf", "F21Probe", "player_attack by F21Probe", True)
+        _attack(ctx, pos.xyz, "wolf", "f21probe", "player_attack by f21probe", True)

@@ -27,16 +27,16 @@ def beacon_effect(ctx: TestContext) -> None:
     ctx.fill(pos.offset(-1, -1, -1), pos.offset(1, -1, 1), "iron_block")
     ctx.set_block(pos, 'beacon{primary_effect:"minecraft:speed"}')
     roof = pos.offset(dy=2)
-    ctx.spawn_fake_player("F12Viewer", pos.offset(dy=-1, dz=4))
+    ctx.spawn_fake_player("f12viewer", pos.offset(dy=-1, dz=4))
 
     def check(active: bool) -> None:
         # 等光柱重新扫描后清除旧效果，再覆盖完整的 80 刻发放周期。
         ctx.wait_ticks(10)
-        ctx.rcon("effect clear F12Viewer speed")
-        speed = 'data entity F12Viewer active_effects[{id:"minecraft:speed"}]'
+        ctx.rcon("effect clear f12viewer speed")
+        speed = 'data entity f12viewer active_effects[{id:"minecraft:speed"}]'
         ctx.rcon_expect_success(f"execute unless {speed}")
         ctx.wait_ticks(82)
-        ctx.rcon_expect_success("execute if entity F12Viewer")
+        ctx.rcon_expect_success("execute if entity f12viewer")
         condition = "if" if active else "unless"
         ctx.rcon_expect_success(f"execute {condition} {speed}")
 
@@ -116,7 +116,7 @@ def _setup(ctx: TestContext, bot: str, creative: bool = False) -> BlockPos:
 
 @SUITE.case("F12-02", title="信标只对镐加速，掉落始终为一个信标")
 def beacon_tools(ctx: TestContext) -> None:
-    bot = "F12Beacon"
+    bot = "f12beacon"
     pos = _setup(ctx, bot)
     for fix in (False, True):
         ctx.set_carpet_rule("beaconProperToolFix", str(fix).lower(), "false")
@@ -126,7 +126,7 @@ def beacon_tools(ctx: TestContext) -> None:
 
 
 def _frost(ctx: TestContext, silk: bool) -> None:
-    bot = "F12Silk" if silk else "F12Plain"
+    bot = "f12silk" if silk else "f12plain"
     pos = _setup(ctx, bot)
     for fix in (False, True):
         ctx.set_carpet_rule("frostedIceProperToolFix", str(fix).lower(), "false")
@@ -151,7 +151,7 @@ def silk_frost(ctx: TestContext) -> None:
 
 @SUITE.case("F12-05", title="创造模式精准采集霜冰无掉落")
 def creative_frost(ctx: TestContext) -> None:
-    bot = "F12Creative"
+    bot = "f12creative"
     pos = _setup(ctx, bot, creative=True)
     ctx.set_carpet_rule("silkTouchFrostedIce", "true", "false")
     _mine(ctx, bot, pos, "frosted_ice", "pickaxe", True, None, 1)

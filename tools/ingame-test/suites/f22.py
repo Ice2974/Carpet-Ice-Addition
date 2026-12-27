@@ -109,9 +109,12 @@ def _install(ctx):
         if version >= (26, 3):
             source = source.replace("level.getBiome(pos), manager", "level, manager")
             source = source.replace("getStructureManager()", "getStructureTemplateManager()")
+            source = source.replace("(type, at, ignored) ->", "(type, lvl, at, ignored) ->")
             for point in ("pos", "at"):
                 source = source.replace(f"getStructureWithPieceAt({point}, ruin)",
                                         f"getStructureWithPieceAt({point}.getX(), {point}.getY(), {point}.getZ(), ruin)")
+        if version >= (26, 4):
+            source = source.replace(".isValid()", " != null")
         (build / file).write_text(source, encoding="utf-8")
     cp = os.pathsep.join(spec["classpath"]).replace("\\", "/")
     (build / "args").write_text(f'-cp "{cp}"', encoding="utf-8")

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import json
 from pathlib import Path
 import signal
 import sys
@@ -94,6 +95,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         type=float,
         default=120.0,
         help="无头服务端就绪超时时间（秒，默认 120）",
+    )
+    parser.add_argument(
+        "--launch-spec",
+        default="",
+        help="复用预先导出的 launch-spec.json 路径（校验 mcVersion 一致后跳过重复 Gradle 导出）",
     )
     return parser.parse_args(argv)
 
@@ -206,13 +212,26 @@ def main(argv: list[str]) -> int:
         signal.signal(signal.SIGBREAK, _handle_signal)
 
     try:
-        print(f"[INFO] 正在通过 Gradle 导出 :{validated_mc_version}:runServer 启动规格...", flush=True)
-        launch_spec = export_launch_spec(
-            target_repo=target_repo_root,
-            mc_version=validated_mc_version,
-            spec_output=spec_path,
-            init_script=init_script,
-        )
+        if args.launch_spec:
+            external_spec_path = Path(args.launch_spec).resolve()
+            if not external_spec_path.is_file():
+                raise ServerLifecycleError(f"指定的启动规格文件不存在: {external_spec_path}")
+            launch_spec = json.loads(external_spec_path.read_text(encoding="utf-8"))
+            if launch_spec.get("mcVersion") != validated_mc_version:
+                raise ServerLifecycleError(
+                    f"启动规格版本不匹配: expected={validated_mc_version!r}, actual={launch_spec.get('mcVersion')!r}"
+                )
+            if not launch_spec.get("javaExecutable") or not launch_spec.get("mainClass") or not launch_spec.get("classpath"):
+                raise ServerLifecycleError(f"指定的启动规格不完整: {external_spec_path}")
+            print(f"[INFO] 复用已有启动规格: {external_spec_path}", flush=True)
+        else:
+            print(f"[INFO] 正在通过 Gradle 导出 :{validated_mc_version}:runServer 启动规格...", flush=True)
+            launch_spec = export_launch_spec(
+                target_repo=target_repo_root,
+                mc_version=validated_mc_version,
+                spec_output=spec_path,
+                init_script=init_script,
+            )
         server = ManagedServer(
             launch_spec=launch_spec,
             run_dir=run_dir,

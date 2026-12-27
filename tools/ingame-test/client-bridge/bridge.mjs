@@ -10,6 +10,17 @@ import readline from 'node:readline';
 
 const require = createRequire(import.meta.url);
 const mc = require('minecraft-protocol');
+const mcData = require('minecraft-data');
+
+// 将同协议号的补丁版本号（如 1.21.10 -> 1.21.9、26.1.2 -> 26.1）映射到 minecraft-protocol 受支持基线版本。
+function resolveProtocolVersion(version) {
+  if (!version) return false;
+  if (mc.supportedVersions.includes(version)) return version;
+  const info = mcData(version);
+  const mapped = info?.version?.minecraftVersion;
+  if (mapped && mc.supportedVersions.includes(mapped)) return mapped;
+  return version;
+}
 
 const clients = new Map();
 
@@ -155,14 +166,23 @@ function handleConnect(req) {
 
   let client;
   try {
+    const protoVersion = resolveProtocolVersion(version);
+    const data = protoVersion ? mcData(protoVersion) : null;
+    // 1.21.1 的配方包内含协议库无法解码的盔甲纹饰组件，仅保留原始字节避免控制台噪声或断流
+    const customPackets = protoVersion === '1.21.1' && data ? {
+      [data.version.majorVersion]: {
+        play: { toClient: { types: { packet_declare_recipes: 'restBuffer' } } }
+      }
+    } : undefined;
     client = mc.createClient({
       host,
       port,
       username,
-      version: version || false,
+      version: protoVersion,
       auth: 'offline',
       hideErrors: false,
       checkTimeoutInterval: 30000,
+      customPackets,
     });
   } catch (err) {
     finish({ ok: false, error: String(err && err.stack ? err.stack : err) });

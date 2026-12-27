@@ -103,6 +103,24 @@ def falling(ctx: TestContext):
         ctx.fill(base.offset(0, -1, 1), base.offset(1, -1, 1), "stone", dim)
         frame(ctx, dim, base)
         check_frame(ctx, dim, base, True)
+    # 强加载区块后先用物品探针 Age>0 确认两端已进入实体刻阶段，再冻结游戏刻。
+    for dim, base in ((OVERWORLD, source), (NETHER, target)):
+        probe = f"@e[type=item,tag=f15_probe,x={base.x},y={base.y},z={base.z},distance=..4,limit=1]"
+        ctx.rcon_expect_success(
+            f'execute in {dim} run summon item {base.x + 0.5} {base.y} {base.z + 1.5} '
+            '{Tags:["f15_probe"],NoGravity:1b,Item:{id:"minecraft:stone",count:1}}'
+        )
+        try:
+            for _ in range(60):
+                age = ctx.exec_result(f"execute in {dim} run data get entity {probe} Age")
+                if age.success and age.result > 0:
+                    break
+                ctx.wait_ticks(2)
+            ctx.rcon_expect_success(f"execute in {dim} if entity {probe}")
+            if not (age.success and age.result > 0):
+                raise AssertionError(f"{dim} {base.xyz} 强加载区块未进入实体刻阶段")
+        finally:
+            ctx.rcon(f"execute in {dim} run kill @e[tag=f15_probe]")
 
     with ctx.frozen_ticks():
         for value, height, duplicate in (("false", 0, False), ("true", 0, True), ("true", 1, False)):

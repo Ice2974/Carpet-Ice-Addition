@@ -1179,5 +1179,46 @@ class TestP2RconExceptionTaxonomyAndClassification(unittest.TestCase):
         self.assertTrue(res_fp.infra_error["server_alive"])
 
 
+class TestLaunchSpecReuse(unittest.TestCase):
+    """校验 --launch-spec 规格复用的版本匹配与错误退出行为。"""
+
+    def test_launch_spec_rejects_missing_or_mismatched_version(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            repo.mkdir()
+            (repo / "settings.json").write_text(json.dumps({"versions": ["1.21.11", "1.21.1"]}), encoding="utf-8")
+            bad_spec = root / "wrong.json"
+            bad_spec.write_text(
+                json.dumps({"mcVersion": "1.21.1", "javaExecutable": "java", "mainClass": "Main", "classpath": ["a.jar"]}),
+                encoding="utf-8",
+            )
+            report_dir = root / "report"
+            with mock.patch.object(run_tests, "export_launch_spec") as export_mock:
+                rc_mismatch = run_tests.main(
+                    [
+                        "--target-repo", str(repo),
+                        "--mc-version", "1.21.11",
+                        "--suite", "core_smoke",
+                        "--launch-spec", str(bad_spec),
+                        "--report-dir", str(report_dir),
+                    ]
+                )
+                self.assertEqual(rc_mismatch, 2)
+                export_mock.assert_not_called()
+
+                rc_missing = run_tests.main(
+                    [
+                        "--target-repo", str(repo),
+                        "--mc-version", "1.21.11",
+                        "--suite", "core_smoke",
+                        "--launch-spec", str(root / "missing.json"),
+                        "--report-dir", str(report_dir),
+                    ]
+                )
+                self.assertEqual(rc_missing, 2)
+                export_mock.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

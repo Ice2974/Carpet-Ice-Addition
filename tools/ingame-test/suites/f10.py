@@ -20,6 +20,8 @@ def _plot(ctx: TestContext):
     base = ctx.alloc_pos(dx=2, dy=4, dz=4)
     low, high = base.offset(-1, -1, -1), base.offset(11, 3, 1)
     ctx.track_region(low, high)
+    # 1.21.1–1.21.4 仅在附近存在非旁观玩家时触发区块随机刻
+    ctx.spawn_fake_player("f10ticker", base.offset(dx=4, dy=4, dz=4), gamemode="creative")
     with ctx.frozen_ticks():
         key = "minecraft:random_tick_speed"
         current = ctx.exec_result(f"gamerule {key}")

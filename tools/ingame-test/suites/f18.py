@@ -45,7 +45,7 @@ def _targets(ctx):
 @SUITE.case("F18-01", title="生存命名牌同名消耗与异名改名")
 def naming(ctx: TestContext):
     pos = ctx.alloc_pos(dx=4, dz=4)
-    ctx.spawn_fake_player("F18Tag", pos, pitch=15)
+    ctx.spawn_fake_player("f18tag", pos, pitch=15)
     cow = "@e[type=cow,tag=f18,limit=1]"
     with _targets(ctx):
         ctx.rcon_expect_success(
@@ -60,10 +60,10 @@ def naming(ctx: TestContext):
         ):
             ctx.set_carpet_rule("nameTagDuplicateNamingFix", enabled, "false")
             tag = f"name_tag[custom_name={_name(ctx, name)}]"
-            ctx.rcon_expect_success(f"item replace entity F18Tag weapon.mainhand with {tag} 2")
-            ctx.rcon_expect_success("player F18Tag use once")
+            ctx.rcon_expect_success(f"item replace entity f18tag weapon.mainhand with {tag} 2")
+            ctx.rcon_expect_success("player f18tag use once")
             ctx.wait_ticks(6)
-            ctx.rcon_expect_success(f"clear F18Tag {tag} 0", expected_result=remaining)
+            ctx.rcon_expect_success(f"clear f18tag {tag} 0", expected_result=remaining)
             ctx.rcon_expect_success(
                 f"execute if data entity {cow} {{CustomName:{_name(ctx, name)}}}"
             )
@@ -121,16 +121,25 @@ def falling(ctx: TestContext):
 # 公共桥接不操作容器。在同一隔离依赖目录使用原版协议，仅连接本次回环服。
 _MENU = r"""
 const [version, port, x, y, z] = process.argv.slice(1);
-const client = require('minecraft-protocol').createClient({
-    host: '127.0.0.1', port: Number(port), username: 'F18Smith', auth: 'offline', version
+console.log = console.error;
+const mc = require('minecraft-protocol');
+const data = require('minecraft-data')(version);
+const protoVersion = mc.supportedVersions.includes(version) ? version : (data?.version?.minecraftVersion || version);
+const customPackets = protoVersion === '1.21.1' && data ? {
+    [data.version.majorVersion]: {
+        play: { toClient: { types: { packet_declare_recipes: 'restBuffer' } } }
+    }
+} : undefined;
+const client = mc.createClient({
+    host: '127.0.0.1', port: Number(port), username: 'F18Smith', auth: 'offline', version: protoVersion, customPackets
 });
-const protocol = require('minecraft-data')(version).protocol;
+const protocol = data.protocol;
 const cursorItem = protocol.types.HashedSlot ? null : {itemCount: 0};
 let windowId, stateId = 0, sequence = 0;
 let timer;
 function ready(value) {
     clearTimeout(timer);
-    console.log(value);
+    process.stdout.write(String(value) + '\n');
 }
 function shift(slot) {
     client.write('window_click', {

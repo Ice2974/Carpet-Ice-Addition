@@ -60,7 +60,7 @@ def _observer(ctx):
 
 @SUITE.case("F19-01", title="假人 Tab 单侧、组合、重置及真人条目", requires_client=True)
 def test_tab(ctx: TestContext) -> None:
-    bot, human = "F19Bot", "F19Peer"
+    bot, human = "f19bot", "F19Peer"
     ctx.connect_player(human)
     ctx.spawn_fake_player(bot, ctx.alloc_pos(), gamemode="creative")
     prefix, suffix = "botTabListNamePrefix", "botTabListNameSuffix"
@@ -98,7 +98,7 @@ def _health(ctx, entity):
 
 @SUITE.case("F19-02", title="假人荆棘免疫开关、普通伤害与真人对照", requires_client=True)
 def test_thorns(ctx: TestContext) -> None:
-    bot, human = "F19Fighter", "F19Human"
+    bot, human = "f19fighter", "F19Human"
     rule = "fakePlayerIgnoreThornsDamage"
     pos = ctx.alloc_pos(dx=4, dz=4)
     ctx.connect_player(human)

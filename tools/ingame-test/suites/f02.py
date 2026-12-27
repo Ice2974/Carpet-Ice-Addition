@@ -196,7 +196,11 @@ class Crossing:
                 if ctx.exec_result(ready).success:
                     break
             ctx.rcon_expect_success(ready, expected_result=1)
-            ctx.rcon_expect_success(f"{source} run tp {selector} ~ ~ ~", expected_result=1)
+            # 1.21.1 仅在实体发生位移时调用 checkInsideBlocks，且 NoAI 会跳过重力与 travel；
+            # 传送前施加最高级缓慢防止走离门格，再解除 NoAI 使其自然下落 0.1 格触发进门判定。
+            ctx.rcon_expect_success(f"{source} run effect give {selector} slowness infinite 255 true")
+            ctx.rcon_expect_success(f"{source} run tp {selector} ~ ~0.1 ~", expected_result=1)
+            ctx.rcon_expect_success(f"{source} run data merge entity @e[type={entity},tag=f02,distance=..5,limit=1] {{NoAI:0b}}")
             ctx.wait_ticks(10)
             if allowed:
                 ctx.rcon_expect_success(f"{dest} if entity {selector}", expected_result=1)

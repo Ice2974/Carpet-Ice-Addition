@@ -37,7 +37,7 @@ def test_mining(ctx: TestContext) -> None:
                 ctx.wait_ticks(4)
             for enabled in (False, True):
                 # 每次使用新假人，避免上一次破坏方块的冷却影响计时。
-                bot = f"F17Mine{int(ground)}{int(enabled)}"
+                bot = f"f17mine{int(ground)}{int(enabled)}"
                 ctx.spawn_fake_player(bot, feet)
                 if not ground:
                     ctx.rcon_expect_success(f"attribute {bot} minecraft:{gravity} base set 0.004")
@@ -99,8 +99,16 @@ def test_commands(ctx: TestContext) -> None:
 _SIGN_CLIENT = r"""
 const [version, port, username, x, y, z] = process.argv.slice(1);
 const location = {x:+x, y:+y, z:+z};
-const c = require('minecraft-protocol').createClient({
-  host:'127.0.0.1', port:+port, username, version, auth:'offline'
+const mc = require('minecraft-protocol');
+const data = require('minecraft-data')(version);
+const protoVersion = mc.supportedVersions.includes(version) ? version : (data?.version?.minecraftVersion || version);
+const customPackets = protoVersion === '1.21.1' && data ? {
+  [data.version.majorVersion]: {
+    play: { toClient: { types: { packet_declare_recipes: 'restBuffer' } } }
+  }
+} : undefined;
+const c = mc.createClient({
+  host:'127.0.0.1', port:+port, username, version: protoVersion, auth:'offline', customPackets
 });
 c.on('ping', p => c.write('pong', {id:p.id}));
 c.on('position', p => {

@@ -1,9 +1,20 @@
 // 仅使用运行器已安装的协议依赖，监听当前隔离服的唱片事件与同连接屏障。
 const { createRequire } = require('node:module');
-const mc = createRequire(process.cwd() + '/package.json')('minecraft-protocol');
+const load = createRequire(process.cwd() + '/package.json');
+const mc = load('minecraft-protocol');
+const mcData = load('minecraft-data');
 const [port, version, username] = process.argv.slice(2);
-const client = mc.createClient({ host: '127.0.0.1', port: Number(port), version, username, auth: 'offline' });
-const emit = value => console.log(JSON.stringify(value));
+const emit = value => process.stdout.write(JSON.stringify(value) + '\n');
+// 旧版协议库解码诊断信息转到 stderr，避免污染 stdout JSON 行流。
+console.log = console.error;
+const data = mcData(version);
+const protoVersion = mc.supportedVersions.includes(version) ? version : (data?.version?.minecraftVersion || version);
+const customPackets = protoVersion === '1.21.1' && data ? {
+    [data.version.majorVersion]: {
+        play: { toClient: { types: { packet_declare_recipes: 'restBuffer' } } }
+    }
+} : undefined;
+const client = mc.createClient({ host: '127.0.0.1', port: Number(port), version: protoVersion, username, auth: 'offline', customPackets });
 client.once('login', () => emit('login'));
 client.on('position', p => client.write('teleport_confirm', { teleportId: p.teleportId }));
 client.on('ping', p => client.write('pong', { id: p.id }));

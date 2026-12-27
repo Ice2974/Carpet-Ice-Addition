@@ -42,6 +42,7 @@
 | `--report-dir` | `.tmp/ingame-test/<run-id>/report` | 自定义 `report.json` 与 `report.md` 输出目录 |
 | `--keep-workdir` | 关闭 | 结束后保留 `.tmp/ingame-test/<run-id>/server/` 隔离存档供排查 |
 | `--startup-timeout` | `120` | 无头服务端就绪等待超时（秒） |
+| `--launch-spec` | 空 | 复用已导出的 `launch-spec.json`（校验 `mcVersion` 与必要字段后跳过重复 Gradle 导出） |
 
 **进程退出码与报告状态约定**：
 - `0`（`PASSED`）：全部选中用例均已执行且全部通过（正向 `PASS` + 受控反向 `PASS:NEG`），且最终服务端存活与 RCON 探针检查通过。

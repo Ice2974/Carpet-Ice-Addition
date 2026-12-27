@@ -34,13 +34,26 @@ def _probe(ctx: TestContext, fluid: str, dimension: str, value: str, delay: int,
     source = ctx.alloc_pos(dx=2, dy=96, dz=4, ensure_loaded=False)
     target = source.offset(dy=-1)
     ctx.ensure_chunk_loaded(source, dimension)
-    # 首次生成下界区块可能慢于强加载命令，确认加载完成后再冻结。
+    # 首次生成下界区块时 if loaded 仅表示 FULL，需用物品探针 Age>0 确认已进入实体/方块刻阶段再冻结。
     for _ in range(100):
         if ctx.exec_result(f"execute in {dimension} if loaded {source.xyz}").success:
             break
         ctx.wait_ticks(2)
     ctx.rcon_expect_success(f"execute in {dimension} if loaded {source.xyz}")
-    ctx.wait_ticks(2)
+    probe = f"@e[type=item,tag=f09_probe,x={source.x},y={source.y},z={source.z},distance=..4,limit=1]"
+    ctx.rcon_expect_success(
+        f'execute in {dimension} run summon item {source.xyz} '
+        '{Tags:["f09_probe"],NoGravity:1b,Item:{id:"minecraft:stone",count:1}}'
+    )
+    try:
+        for _ in range(60):
+            age = ctx.exec_result(f"execute in {dimension} run data get entity {probe} Age")
+            if age.success and age.result > 0:
+                break
+            ctx.wait_ticks(2)
+        assert_equal(age.success and age.result > 0, True, note=f"{dimension} {source.xyz} 区块未进入刻更新阶段")
+    finally:
+        ctx.rcon(f"execute in {dimension} run kill @e[tag=f09_probe]")
     ctx.fill(source.offset(-1, -2, -1), source.offset(1, 1, 1), "stone", dimension)
     ctx.set_block(target, "air", dimension)
     ctx.set_carpet_rule(rule, value, "vanilla")

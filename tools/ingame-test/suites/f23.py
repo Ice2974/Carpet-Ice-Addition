@@ -36,8 +36,20 @@ def arena(ctx):
         ctx.rcon_expect_success("difficulty easy")
         ctx.rcon_expect_success("tick rate 100")
         ctx.rcon_expect_success(f"gamerule {regen} false")
-        # 让新强加载区块进入可查询实体的状态后再冻结。
-        ctx.wait_ticks(40)
+        # 让新强加载区块进入实体刻并可查询实体的状态后再冻结。
+        probe = f"@e[type=item,tag=f23_probe,x={pos.x},y={pos.y},z={pos.z},distance=..6,limit=1]"
+        ctx.rcon_expect_success(
+            f'summon item {pos.xyz} {{Tags:["f23_probe"],NoGravity:1b,Item:{{id:"minecraft:stone",count:1}}}}'
+        )
+        try:
+            for _ in range(80):
+                age = ctx.exec_result(f"data get entity {probe} Age")
+                if age.success and age.result > 0:
+                    break
+                ctx.wait_ticks(2)
+            assert_equal(age.success and age.result > 0, True, note="强加载区块未进入实体刻阶段")
+        finally:
+            ctx.rcon("kill @e[tag=f23_probe]")
         yield pos
     finally:
         ctx.rcon("tick rate 20")
@@ -172,8 +184,14 @@ def seed_insomnia(ctx, name):
 def warning(ctx: TestContext):
     observer = ctx.connect_player("F23Rested")
     players = [observer]
-    start = ctx.rcon_expect_success("time query daytime").result
-    day = ctx.rcon_expect_success("time query day").result
+    # 26.1 起 /time query daytime 与 day 改为时间线查询语法。
+    daytime_q = "time query daytime"
+    day_q = "time query day"
+    if not ctx.exec_result(daytime_q).success:
+        daytime_q = "time query minecraft:day"
+        day_q = "time query minecraft:day repetition"
+    start = ctx.rcon_expect_success(daytime_q).result
+    day = ctx.rcon_expect_success(day_q).result
     rule = "spawn_phantoms" if ctx.exec_result("gamerule spawn_phantoms").success else "doInsomnia"
 
     def observe(night, tick, expected=False, steps=1):
@@ -183,7 +201,7 @@ def warning(ctx: TestContext):
             marks.append(player.mark())
         ctx.rcon_expect_success(f"time set {(day + night) * 24000 + tick}")
         ctx.step_ticks(steps)
-        ctx.rcon_expect_success("time query daytime", expected_result=tick + steps)
+        ctx.rcon_expect_success(daytime_q, expected_result=tick + steps)
         for player, mark in zip(players, marks):
             ctx.sync_player(player, extra_ticks=0)
             note = f"第 {night} 夜 {tick}+{steps}，{player.username}"

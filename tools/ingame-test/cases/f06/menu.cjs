@@ -7,6 +7,8 @@ const [version, port, username] = process.argv.slice(2)
 // 旧版协议解码器会向控制台写诊断信息，标准输出仅供套件读取 JSON。
 console.log = console.error
 const data = load('minecraft-data')(version)
+const mc = load('minecraft-protocol')
+const protoVersion = mc.supportedVersions.includes(version) ? version : (data?.version?.minecraftVersion || version)
 // 1.21.1 的配方列表含协议库无法解析的盔甲纹饰组件。仅将此包保留为原始字节，
 // 测试直接操作容器，仍完整解码并核对服务端发回的物品槽。
 const customPackets = version === '1.21.1' ? {
@@ -14,8 +16,8 @@ const customPackets = version === '1.21.1' ? {
     play: { toClient: { types: { packet_declare_recipes: 'restBuffer' } } }
   }
 } : undefined
-const client = load('minecraft-protocol').createClient({
-  host: '127.0.0.1', port: Number(port), username, version, auth: 'offline', customPackets
+const client = mc.createClient({
+  host: '127.0.0.1', port: Number(port), username, version: protoVersion, auth: 'offline', customPackets
 })
 const reply = value => process.stdout.write(JSON.stringify(value) + '\n')
 client.on('ping', ({ id }) => client.write('pong', { id }))

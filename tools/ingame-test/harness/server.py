@@ -573,8 +573,9 @@ class ManagedServer:
                     f"generator-settings={flat_settings}",
                     "generate-structures=false",
                     "spawn-monsters=false",
-                    "spawn-animals=false",
-                    "spawn-npcs=false",
+                    # 1.21.1–1.21.8 中 spawn-animals/spawn-npcs=false 会在实体刻主动销毁 /summon 出的动物与村民
+                    "spawn-animals=true",
+                    "spawn-npcs=true",
                     "pvp=false",
                     "difficulty=peaceful",
                     "gamemode=creative",

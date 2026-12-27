@@ -44,7 +44,7 @@ def _use(ctx: TestContext, bot: str) -> None:
 def _placement(number, title, enabled, off, block, expected, dimension=OVERWORLD):
     @SUITE.case(f"F13-{number:02}", title=title)
     def place(ctx: TestContext) -> None:
-        bot = f"F13Place{number}"
+        bot = f"f13place{number}"
         ctx.set_carpet_rule("easyWaterloggedBlockPlacement", enabled, "false")
         pos = _scene(ctx, bot, dimension)
         ctx.rcon_expect_success(f"item replace entity {bot} weapon.mainhand with {block} 2")
@@ -73,7 +73,7 @@ _placement(5, "下界水蒸发环境仍放置干半砖", "true", "water_bucket",
 def _bucket(number, title, enabled, main, off, result, fluid, uses=1):
     @SUITE.case(f"F13-{number:02}", title=title)
     def pour(ctx: TestContext) -> None:
-        bot = f"F13Pour{number}"
+        bot = f"f13pour{number}"
         ctx.set_carpet_rule("portableInfiniteWater", enabled, "false")
         pos = _scene(ctx, bot)
         ctx.rcon_expect_success(f"item replace entity {bot} weapon.mainhand with {main}")
@@ -98,7 +98,7 @@ _bucket(9, "副手水桶不保留主手岩浆", "true", "lava_bucket", "water_bu
 def _magma(number, title, support, expected, drops, *, enabled="true", silk=False, mode="survival"):
     @SUITE.case(f"F13-{number:02}", title=title)
     def mine(ctx: TestContext) -> None:
-        bot = f"F13Mine{number}"
+        bot = f"f13mine{number}"
         ctx.set_carpet_rule("iceLikeMagmaBlocks", enabled, "false")
         pos = _scene(ctx, bot, mode=mode)
         below = pos.offset(dy=-1)
