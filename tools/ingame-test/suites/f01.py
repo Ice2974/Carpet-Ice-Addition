@@ -3,7 +3,7 @@
 F01-01 权限 → 普通玩家与 OP 在默认、关闭、开放时的反馈和实体存留。
 F01-02 range → 球面、上下限、同坐标异维度的掉落物及堆叠数。
 F01-03 dimension / all → 分维度存留、合计和空清理。
-F01-04 配置与重启 → 两种命名保护、黑名单优先级、存档 JSON 和重载效果。
+F01-04 配置与重启 → 配置查询、两种命名保护、黑名单优先级与清空、存档 JSON 和重载效果。
 F01-05 detail → 摘要截断、点击命令、分页内容和新增掉落物存留。
 
 MANUAL（用户）：无模组图形客户端以 OP 清理 11 种掉落物，再丢一件物品。
@@ -82,8 +82,10 @@ def _clear(ctx, scope, entities, items):
     _summary(result.feedback, entities, items)
 
 
-def _config(ctx, cmd, expected):
-    ctx.rcon_expect_success(f"killitem config {cmd}", expected_result=expected)
+def _config(ctx, cmd, expected, feedback=None):
+    result = ctx.rcon_expect_success(f"killitem config {cmd}", expected_result=expected)
+    if feedback is not None:
+        assert_contains(result.feedback, feedback)
 
 
 def _command(ctx, player: PlayerClient, cmd, expected="[KillItem]") -> ChatMessage:
@@ -178,13 +180,15 @@ def persistence(ctx: TestContext):
 
             _config(ctx, "blacklist add diamond", 1)
             _config(ctx, "blacklist add minecraft:diamond", 0)
-            _config(ctx, "clearNamedItems true", 1)
+            _config(ctx, "clearNamedItems true", 1, "Set clearNamedItems to true")
             saved = {"blacklist": ["minecraft:diamond"], "clearNamedItems": True}
             assert_equal(ctx.read_world_json(CONFIG), saved)
             ctx.restart_server()
             ctx.set_carpet_rule("language", "en_us", "none")
             ctx.ensure_chunk_loaded(pos)
             assert_equal(ctx.read_world_json(CONFIG), saved)
+            _config(ctx, "blacklist", 1, "Current blacklist (1): minecraft:diamond")
+            _config(ctx, "clearNamedItems", 1, "Current clearNamedItems: true")
             _remaining(ctx, "stack", 3)
             _remaining(ctx, "entity", 4)
             _drop(ctx, pos, "protected", 5, "diamond", named="stack")
@@ -198,6 +202,25 @@ def persistence(ctx: TestContext):
             _clear(ctx, "all", 2, 11)
             _remaining(ctx, "protected", 0)
             _remaining(ctx, "ordinary", 0)
+
+            # 同时移除两项保护，确认关闭命名清理后只有命名样本留下。
+            _config(ctx, "blacklist add diamond", 1)
+            _config(ctx, "blacklist add stone", 1)
+            _config(ctx, "blacklist", 2, "Current blacklist (2): minecraft:diamond, minecraft:stone")
+            _config(ctx, "blacklist clear", 1, "Cleared the blacklist")
+            _config(ctx, "blacklist", 0, "Current blacklist (0): none")
+            _config(ctx, "clearNamedItems false", 0, "Set clearNamedItems to false")
+            _config(ctx, "clearNamedItems", 0, "Current clearNamedItems: false")
+            assert_equal(ctx.read_world_json(CONFIG), {"blacklist": [], "clearNamedItems": False})
+            _drop(ctx, pos, "diamond", 5, "diamond")
+            _drop(ctx, pos.offset(2), "stone", 6)
+            _drop(ctx, pos.offset(4), "stack", 3, named="stack")
+            _drop(ctx, pos.offset(6), "entity", 4, "diamond", named="entity")
+            _clear(ctx, "all", 2, 11)
+            _remaining(ctx, "diamond", 0)
+            _remaining(ctx, "stone", 0)
+            _remaining(ctx, "stack", 3)
+            _remaining(ctx, "entity", 4)
         finally:
             ctx.rcon("killitem config blacklist clear")
             ctx.rcon("killitem config clearNamedItems false")
