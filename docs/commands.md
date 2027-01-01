@@ -1,126 +1,68 @@
-## 命令列表
+# 命令列表
 
-| 命令 | 相关规则 | 说明 |
-| - | - | - |
-| `/killitem` | `commandKillItem` | 清理掉落物，并管理清理黑名单与命名掉落物配置。 |
-| `/machineStatus` | `commandMachineStatus` | 查询生电机器当前状态，需要手动保存机器关机时的基准方块状态。 |
-| `/netherPortalCreationController` | `commandNetherPortalCreationController` | 控制实体穿过下界传送门时在目标维度创建新传送门的模式与黑白名单。 |
+以下命令的权限规则默认为 `ops`。`<参数>` 必填，`[参数]` 可选，`|` 表示任选其一。
 
 ## /killitem
 
-### 相关规则
+权限规则为 `commandKillItem`。黑名单中的物品不会被清理。
 
-`commandKillItem`
-
-### 指令语法
-
-| 指令 | 作用 |
-| - | - |
-| `/killitem range <radius>` | 以执行命令的玩家为中心，清理当前维度指定半径内的掉落物 |
-| `/killitem dimension <dimension>` | 清理指定维度中的掉落物 |
-| `/killitem all` | 清理所有已加载维度中的掉落物 |
-| `/killitem detail <resultId> <page>` | 查看缓存的清理明细分页，通常由清理结果中的 `[展开]`、`[上一页]`、`[下一页]` 触发，不会重新清理物品 |
-| `/killitem config blacklist` | 显示当前物品黑名单 |
-| `/killitem config blacklist add <item>` | 将指定物品加入黑名单 |
-| `/killitem config blacklist remove <item>` | 将指定物品移出黑名单 |
+| 命令 | 作用 |
+| --- | --- |
+| `/killitem range <radius>` | 清理当前维度内以玩家为中心、指定半径内的掉落物，如 `/killitem range 64` |
+| `/killitem dimension <dimension>` | 清理指定维度，如 `minecraft:the_nether` |
+| `/killitem all` | 清理所有已加载维度 |
+| `/killitem detail <resultId> <page>` | 查看缓存明细，页码越界时显示首页或末页 |
+| `/killitem config blacklist` | 查看黑名单 |
+| `/killitem config blacklist <add\|remove> <item>` | 添加或移除物品，如 `minecraft:diamond` |
 | `/killitem config blacklist clear` | 清空黑名单 |
-| `/killitem config clearNamedItems` | 显示是否清理命名掉落物 |
-| `/killitem config clearNamedItems <true\|false>` | 设置是否清理命名掉落物 |
+| `/killitem config clearNamedItems [true\|false]` | 查看或设置是否清理命名掉落物 |
 
-### 参数说明
-
-| 参数 | 说明 | 示例 |
-| - | - | - |
-| `<radius>` | 清理半径，只对 `/killitem range` 生效 | `64` |
-| `<dimension>` | 维度注册表 ID | `minecraft:overworld`、`minecraft:the_nether`、`minecraft:the_end` |
-| `<resultId>` | 清理明细缓存 ID，由清理结果中的点击按钮自动提供 | `a1b2c3...` |
-| `<page>` | 清理明细页码，小于 1 时按第 1 页处理，超过末页时按最后一页处理 | `1` |
-| `<item>` | 物品注册表 ID | `minecraft:diamond`、`minecraft:netherite_ingot` |
-| `<true\|false>` | 布尔值开关 | `true`、`false` |
-
-### 行为说明
-
-- 清理结果会以多行摘要显示实体数、物品数和最多 5 类物品明细；如果明细超过 5 类，玩家聊天反馈会显示 `[展开]`，点击后通过 `/killitem detail <resultId> <page>` 查看缓存的完整分页明细，不会重新执行 `/killitem all`、`/killitem dimension` 或 `/killitem range`。
-- 清理明细缓存约 10 分钟后过期，过期后需要重新执行清理命令。控制台、命令方块和 RCON 执行清理命令时只显示普通截断摘要，不生成可点击展开按钮。
-- 配置读取失败时暂用默认值，并拒绝后续配置写入，以免覆盖原有黑名单和设置；修复配置文件后需重启服务器或重新进入该存档。
+摘要显示实体数、物品总数和最多 5 类物品。超过 5 类时，玩家可点击 `[展开]` 翻页，按钮自动填入结果 ID。明细缓存约 10 分钟，翻页不会再次清理。控制台、命令方块和 RCON 仅显示摘要。
 
 ## /machineStatus
 
-### 相关规则
+权限规则为 `commandMachineStatus`，另有 `machineStatusRollbackWarning`。订阅[状态通知](loggers.md#machinestatus)可在聊天栏查看变化。
 
-`commandMachineStatus`
-`machineStatusRollbackWarning`
+**请在机器关机时执行 `add`、`move` 或 `update`**，这些操作会将目标方块的当前状态保存为关机基准。机器名须唯一，含中文或空格时用双引号。
 
-### 指令语法
+```text
+/machineStatus add minecraft:overworld 100 64 -20 "刷铁机"
+```
 
-| 指令 | 作用 |
-| - | - |
-| `/machineStatus add <dimension> <pos> <name>` | 新增机器记录，并将目标方块当前位置的当前状态保存为关机状态 |
-| `/machineStatus remove <name>` | 删除指定机器记录 |
-| `/machineStatus rename <name> <newName>` | 重命名指定机器记录 |
-| `/machineStatus update <name>` | 使用记录位置当前的方块状态更新保存的关机状态 |
-| `/machineStatus move <name> <dimension> <pos>` | 将机器目标移动到新位置，并把该方块当前状态保存为新的关机状态 |
-| `/machineStatus list` | 列出所有机器及其当前状态 |
-| `/machineStatus list running` | 只列出当前方块状态与保存关机状态不同、但方块类型未变化的机器 |
-| `/machineStatus list stopped` | 只列出当前方块状态与保存关机状态完全一致的机器 |
-| `/machineStatus list invalid` | 只列出状态异常的机器，例如维度不存在、保存状态无效或方块类型变化 |
-| `/machineStatus list unloaded` | 只列出目标区块当前未加载的机器 |
-| `/machineStatus info <name>` | 查看指定机器的详细信息 |
+| 命令 | 作用 |
+| --- | --- |
+| `/machineStatus add <dimension> <pos> <name>` | 登记机器 |
+| `/machineStatus move <name> <dimension> <pos>` | 更换检测位置 |
+| `/machineStatus update <name>` | 更新关机基准 |
+| `/machineStatus rename <name> <newName>` | 重命名 |
+| `/machineStatus remove <name>` | 删除记录 |
+| `/machineStatus info <name>` | 查看详情 |
+| `/machineStatus list [状态]` | 列出全部机器或按以下状态筛选 |
 
-### 参数说明
-
-| 参数 | 说明 | 示例 |
-| - | - | - |
-| `<dimension>` | 维度注册表 ID | `minecraft:overworld`、`minecraft:the_nether`、`minecraft:the_end` |
-| `<pos>` | 目标方块坐标 | `100 64 -20` |
-| `<name>` | 必须唯一的机器名称。符合 Brigadier 未加引号单 token 规则的名称可直接输入（包括 `-`、`_`、`.`、`+`）；中文、空格或其他无法作为未加引号单 token 解析的名称必须使用双引号 | `ironFarm`、`farm-1.2+test`、`"刷铁机"`、`"猪灵交易所"`、`"地狱门 开关"` |
-
-### 状态说明
-
-| 状态 | 说明 |
-| - | - |
-| `异常` | 维度不存在、保存的方块状态无法解析、目标方块类型变化，或当前状态已无法安全比较 |
-| `运行中` | 目标区块已加载、可以读取当前方块状态、方块类型未变化，但当前状态与保存的关机状态不同 |
-| `关机` | 目标区块已加载，且当前方块状态与保存的关机状态完全一致 |
-| `未加载` | 维度存在，但目标区块尚未完成加载；命令不会强制加载区块，也不会等待正在加载的区块 |
-
-### 行为说明
-
-- 机器配置读取失败时暂用空记录，并拒绝后续记录修改，以免覆盖原有数据；修复配置文件后需重启服务器或重新进入该存档。
-- 如需在聊天栏实时接收已登记机器的状态变化通知，可订阅 `/log machineStatus`，详见 [记录器文档](loggers.md#machinestatus)。
+| 筛选值 | 状态 | 判断依据 |
+| --- | --- | --- |
+| `running` | 运行中 | 方块类型相同，状态与基准不同 |
+| `stopped` | 关机 | 方块状态与基准完全一致 |
+| `invalid` | 异常 | 维度不存在、基准无效、方块类型改变或无法安全比较 |
+| `unloaded` | 未加载 | 目标区块尚未加载完成，命令不会强制加载或等待 |
 
 ## /netherPortalCreationController
 
-### 相关规则
+权限规则为 `commandNetherPortalCreationController`。仅控制穿门时能否在目标维度新建下界门，不影响使用已有传送门或点火激活框架。
 
-`commandNetherPortalCreationController`
+| 命令 | 作用 |
+| --- | --- |
+| `/netherPortalCreationController mode vanilla` | 恢复原版行为（默认） |
+| `/netherPortalCreationController mode whitelist` | 仅允许白名单内的实体建门，空名单禁止全部 |
+| `/netherPortalCreationController mode blacklist` | 禁止黑名单内的实体建门，空名单允许全部 |
+| `/netherPortalCreationController <名单> [list]` | 查看条目数量和内容 |
+| `/netherPortalCreationController <名单> <add\|remove> <entity>` | 添加或移除实体类型 |
+| `/netherPortalCreationController <名单> clear` | 清空指定名单 |
 
-### 指令语法
+`<名单>` 填 `whitelist` 或 `blacklist`，默认均为空。`<entity>` 使用实体类型 ID，如 `minecraft:player` 或 `zombie`，不支持标签或选择器。添加时须已注册，移除时可指定名单中已失效但格式合法的 ID。
 
-| 指令 | 作用 |
-| - | - |
-| `/netherPortalCreationController mode vanilla` | 将控制模式设为 `vanilla`（恢复原版行为） |
-| `/netherPortalCreationController mode whitelist` | 将控制模式设为 `whitelist`（白名单模式） |
-| `/netherPortalCreationController mode blacklist` | 将控制模式设为 `blacklist`（黑名单模式） |
-| `/netherPortalCreationController whitelist [list]` | 查看当前白名单条目数量与列表（省略 `list` 时与 `/netherPortalCreationController whitelist list` 等效） |
-| `/netherPortalCreationController whitelist add <entity>` | 将指定实体类型加入白名单 |
-| `/netherPortalCreationController whitelist remove <entity>` | 将指定实体类型移出白名单 |
-| `/netherPortalCreationController whitelist clear` | 清空白名单 |
-| `/netherPortalCreationController blacklist [list]` | 查看当前黑名单条目数量与列表（省略 `list` 时与 `/netherPortalCreationController blacklist list` 等效） |
-| `/netherPortalCreationController blacklist add <entity>` | 将指定实体类型加入黑名单 |
-| `/netherPortalCreationController blacklist remove <entity>` | 将指定实体类型移出黑名单 |
-| `/netherPortalCreationController blacklist clear` | 清空黑名单 |
+首次修改时，配置写入存档目录下的 `carpet-ice-addition/nether_portal_creation_controller.json`。
 
-### 参数说明
+## 配置读取失败
 
-| 参数 | 说明 | 示例 |
-| - | - | - |
-| `<entity>` | 实体类型注册表 ID（支持省略 `minecraft:` 前缀，包含 `minecraft:player`，不支持 `#tag` 或实体选择器）；`add` 校验存在于注册表，`remove` 允许移除已存在于当前名单中的合法资源 ID | `minecraft:player`、`zombie`、`minecraft:item` |
-
-### 行为说明
-
-- 仅控制实体穿过下界传送门时在目标维度生成新传送门的行为；目标维度已存在可用传送门时仍正常传送，在当前维度直接点火激活黑曜石框架不受影响。
-- `/netherPortalCreationController whitelist [list]` 与 `/netherPortalCreationController blacklist [list]` 仅输出对应名单的条目数量与内容（按配置记录顺序以 `, ` 拼接，空名单显示为 `无`），不附带当前 `mode` 或写保护状态提示；省略 `list` 与带 `list` 写法完全等效。
-- 默认模式为 `vanilla`，白名单与黑名单默认均为空：`vanilla` 保持原版行为；`whitelist` 仅允许白名单内实体建门（白名单为空时禁止所有实体建门）；`blacklist` 仅禁止黑名单内实体建门（黑名单为空时允许所有实体建门）。
-- 配置按存档独立保存在世界目录下的 `carpet-ice-addition/nether_portal_creation_controller.json` 中（不同存档相互独立），在首次通过命令修改配置时创建。
-- 加载存档时若遇到 JSON 损坏或非法 `mode` 值，会记录错误日志并进入写保护模式，暂按 `vanilla` 模式与空名单运行并拒绝后续命令写入，直到人工修复配置文件并重启服务器或重新进入该存档。
+对应命令会暂停写入。掉落物清理使用默认配置，机器列表暂为空，传送门控制回退到 `vanilla` 和空名单。修复对应文件后，重启服务器或重新进入存档。

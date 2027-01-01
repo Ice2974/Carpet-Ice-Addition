@@ -1,37 +1,26 @@
 # Logger List
 
+Use `/log <logger>` to toggle a subscription, `/log <logger> clear` to unsubscribe from one logger, or `/log clear` to unsubscribe from all. Carpet’s `/log` permissions apply. Set default subscriptions with `defaultLoggers`.
+
 ## machineStatus
 
-Monitors all machines registered via `/machineStatus` and notifies subscribed players in chat when an actual world block change causes a transition between different logical states among `Running`, `Stopped`, and `Invalid`.
+`/log machineStatus` monitors [all registered machines](commands_en.md#machinestatus). It takes no options and works independently of `commandMachineStatus`.
 
-- **Subscribe & Unsubscribe**: Use `/log machineStatus` to toggle subscription, or `/log machineStatus clear` / `/log clear` to unsubscribe. It can also be configured in Carpet's `defaultLoggers` rule. No sub-options are provided, per-machine subscription is not supported, and passing extra options is rejected.
-- **Permissions**: Follows Carpet's native `/log` command permissions and is not restricted by the `commandMachineStatus` rule.
-- **Scope & Trigger Conditions**: Monitors all registered machines and notifies only when an actual world block change transitions a machine between `Running`, `Stopped`, and `Invalid` (6 valid transitions in total). Status names keep the same colors as `/machineStatus`.
-- **Silent Conditions** (no notification is sent):
-  - Any transition involving `Unloaded` (including chunk loading and unloading);
-  - Block state changes that do not change the machine's logical status;
-  - Server startup and initial subscription;
-  - Record management commands (`/machineStatus add`, `remove`, `rename`, `move`, `update`), even when `move` or `update` changes the machine's logical status.
-- **Command & Notification Examples**:
-  - Subscribe / unsubscribe: `/log machineStatus`, `/log machineStatus clear`
-  - Message format: `[Machine Status] <machineName>: <oldStatus> → <newStatus>`
-  - Message examples: `[Machine Status] ironFarm: Stopped → Running`, `[Machine Status] ironFarm: Running → Invalid`
-- **Known Limitations & Recommendations**:
-  - Rapid toggling, high-frequency redstone changes, or multiple machines switching together can generate frequent notifications;
-  - Temporary intermediate block states during piston movement or retraction (such as `moving_piston`) will briefly trigger `Invalid` status notifications;
-  - This logger does not apply debouncing, cooldowns, rate limiting, cross-event merging, or block-specific filtering. Prefer blocks that stably reflect machine state, such as redstone lamps or levers, as detection targets.
+Chat alerts appear only when a block change in the world switches a machine between Running, Stopped and Invalid. For example, `[Machine Status] ironFarm: Stopped → Running`.
+
+Startup, initial subscription, record edits, chunk loading or unloading, and block changes that leave the machine status unchanged produce no alerts.
+
+Alerts have no rate limit or grouping. Fast redstone can flood chat, and `moving_piston` can briefly trigger Invalid during piston movement. Monitor a stable indicator such as a redstone lamp or lever.
 
 ## villagerEvents
 
-Logs actual villager deaths, successful zombie-villager conversions, and successful lightning-to-witch conversions. The default option is `all`.
+`/log villagerEvents [option]` reports villager events. The default option is `all`.
 
-| Option | Events |
-| - | - |
-| `all` | Death, zombification, and witch conversion. |
-| `death` | Actual deaths only. |
-| `zombified` | Actual zombie-villager conversions only. |
-| `witch` | Actual lightning-to-witch conversions only. |
+| Option | Event |
+| --- | --- |
+| `all` | All events below |
+| `death` | Death, excluding conversions |
+| `zombified` | Successful conversion to a zombie villager |
+| `witch` | Successful conversion to a witch after a lightning strike |
 
-- `/log villagerEvents` is equivalent to `/log villagerEvents all`.
-- Messages use `[VillagerEvents] <event> | <dimension> | X, Y, Z`.
-- Baby, nitwit, unemployed adult, and employed adult villagers are distinguished, named villagers use `"Name" (Identity)`.
+Messages follow `[VillagerEvents] <event> | <dimension> | X, Y, Z`. They distinguish babies, nitwits, unemployed adults and employed adults. Named villagers appear as `"Name" (Identity)`.
