@@ -46,6 +46,7 @@
     { "name": "EnchantedGoldenAppleEffectRollbackMixin", "side": "common", "minMc": "1.21.3" },
     { "name": "EndGatewayBlockCustomEndPlatformPositionMixin", "side": "common" },
     { "name": "EndPortalBlockCustomEndPlatformPositionMixin", "side": "common" },
+    { "name": "EndPortalBlockMomentumPreservationMixin", "side": "common", "minMc": "1.21.3" },
     { "name": "EntitySetCustomNameIronGolemOptimizationMixin", "side": "common" },
     { "name": "EntitySetCustomNameTradingOptimizationMixin", "side": "common" },
     { "name": "EnhancedTridentAbstractArrowAccessor", "side": "common" },

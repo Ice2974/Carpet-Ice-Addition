@@ -291,6 +291,15 @@
 - 可选值: `false`, `true`
 - 分类: `ICE`, `FEATURE`, `SURVIVAL`
 
+### 末地传送门动量保留 (endPortalMomentumPreservation) `MC>=1.21.2`
+
+使非玩家实体通过末地传送门时保留原有的动量大小和方向。
+
+- 类型: `boolean`
+- 默认值: `false`
+- 可选值: `false`, `true`
+- 分类: `ICE`, `FEATURE`
+
 ### 强化三叉戟 (enhancedTrident)
 
 使三叉戟能够在一次移动中命中多个实体，并在静止后再次被移动时重新获得伤害能力。

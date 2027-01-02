@@ -291,6 +291,15 @@ Restores the effects of eating an enchanted golden apple to those from Java Edit
 - Possible values: `false`, `true`
 - Categories: `ICE`, `FEATURE`, `SURVIVAL`
 
+### endPortalMomentumPreservation `MC>=1.21.2`
+
+Preserves the magnitude and direction of non-player entities' momentum when passing through End portals.
+
+- Type: `boolean`
+- Default: `false`
+- Possible values: `false`, `true`
+- Categories: `ICE`, `FEATURE`
+
 ### enhancedTrident
 
 Allows tridents to hit multiple entities during a movement and regain the ability to deal damage when moved again after stopping.

@@ -234,6 +234,11 @@ public final class CarpetIceAdditionSettings {
 //$$     public static boolean ctrlQStonecuttingFix = false;
 //#endif
 
+//#if MC>=12103
+    @Rule(categories = {ICE, FEATURE})
+    public static boolean endPortalMomentumPreservation = false;
+//#endif
+
 //#if MC>=12111
     @Rule(categories = {ICE, FEATURE})
     public static boolean mobsSpawnWithoutSpears = false;
