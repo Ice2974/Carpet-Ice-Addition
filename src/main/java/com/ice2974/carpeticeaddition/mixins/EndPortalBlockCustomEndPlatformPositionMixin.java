@@ -3,108 +3,55 @@ package com.ice2974.carpeticeaddition.mixins;
 import com.ice2974.carpeticeaddition.rules.CustomEndPlatformPositionHelper;
 import com.ice2974.carpeticeaddition.rules.CustomEndPlatformPositionHelper.IntPosition;
 import com.ice2974.carpeticeaddition.settings.CarpetIceAdditionSettings;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-import java.util.Optional;
-//#if MC>=12103
-import java.util.Set;
-//#endif
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.core.BlockPos;
-//#if MC>=260000
-//$$ import net.minecraft.core.Direction;
-//#endif
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
-//#if MC>=12103
-import net.minecraft.world.entity.Relative;
-//#endif
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EndPortalBlock;
-import net.minecraft.world.level.levelgen.feature.EndPlatformFeature;
-//#if MC>=12103
-import net.minecraft.world.level.portal.TeleportTransition;
-//#else
-//$$ import net.minecraft.world.level.portal.DimensionTransition;
-//#endif
-import net.minecraft.world.phys.Vec3;
+import org.objectweb.asm.Opcodes;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+import java.util.Optional;
 
 @Mixin(EndPortalBlock.class)
 public abstract class EndPortalBlockCustomEndPlatformPositionMixin {
-//#if MC<260000
-    private static final float END_PLATFORM_YAW = 270.0F;
-//#endif
-
-    @Inject(method = "getPortalDestination", at = @At("HEAD"), cancellable = true)
-//#if MC>=12103
-    private void carpetIceAddition$customEndPlatformPosition(ServerLevel world, Entity entity, BlockPos pos, CallbackInfoReturnable<TeleportTransition> cir) {
-//#else
-//$$     private void carpetIceAddition$customEndPlatformPosition(ServerLevel world, Entity entity, BlockPos pos, CallbackInfoReturnable<DimensionTransition> cir) {
-//#endif
+    @ModifyExpressionValue(
+            method = "getPortalDestination",
+            at = @At(
+                    value = "FIELD",
+                    target = "Lnet/minecraft/server/level/ServerLevel;END_SPAWN_POINT:Lnet/minecraft/core/BlockPos;",
+                    opcode = Opcodes.GETSTATIC
+            )
+    )
+    private BlockPos carpetIceAddition$customEndPlatformSpawnPoint(BlockPos original, ServerLevel world) {
         try {
             if (world.dimension() == Level.END) {
-                return;
+                return original;
             }
 
             Optional<IntPosition> configuredPosition = CustomEndPlatformPositionHelper.parse(CarpetIceAdditionSettings.customEndPlatformPosition);
             if (configuredPosition.isEmpty()) {
-                return;
+                return original;
             }
 
+            // 1.21.9+ 先读取 END_SPAWN_POINT 再检查目标维度是否为空；返回 original 交由原版返回 null，避免误报越界
             ServerLevel endWorld = world.getServer().getLevel(Level.END);
             if (endWorld == null) {
-                cir.setReturnValue(null);
-                return;
+                return original;
             }
 
             BlockPos platformCenter = toBlockPos(configuredPosition.get());
             if (!carpetIceAddition$isPlatformAreaInBounds(endWorld, platformCenter)) {
                 CustomEndPlatformPositionHelper.reportOutOfBoundsPosition(configuredPosition.get().asRuleString());
-                return;
+                return original;
             }
 
-//#if MC<260200
-            Vec3 arrivalPos = platformCenter.above().getBottomCenter();
-//#else
-//$$             Vec3 arrivalPos = Vec3.atBottomCenterOf(platformCenter.above());
-//#endif
-            EndPlatformFeature.createEndPlatform(endWorld, platformCenter, true);
-//#if MC>=12103
-            Set<Relative> relatives = Relative.union(Relative.DELTA, Set.of(Relative.X_ROT));
-//#endif
-            if (entity instanceof ServerPlayer) {
-                arrivalPos = arrivalPos.subtract(0.0, 1.0, 0.0);
-            }
-
-//#if MC>=12103
-            cir.setReturnValue(new TeleportTransition(
-                    endWorld,
-                    arrivalPos,
-                    Vec3.ZERO,
-//#if MC<260000
-                    END_PLATFORM_YAW,
-//#else
-//$$                     Direction.WEST.toYRot(),
-//#endif
-                    0.0F,
-                    relatives,
-                    TeleportTransition.PLAY_PORTAL_SOUND.then(TeleportTransition.PLACE_PORTAL_TICKET)
-            ));
-//#else
-//$$             cir.setReturnValue(new DimensionTransition(
-//$$                     endWorld,
-//$$                     arrivalPos,
-//$$                     entity.getDeltaMovement(),
-//$$                     END_PLATFORM_YAW,
-//$$                     entity.getXRot(),
-//$$                     DimensionTransition.PLAY_PORTAL_SOUND.then(DimensionTransition.PLACE_PORTAL_TICKET)
-//$$             ));
-//#endif
+            // 原版以 BlockPos.containing(arrivalPos).below() 生成平台，并对 ServerPlayer 将 Y 减 1，故此处返回中心上方一格
+            return platformCenter.above();
         } catch (Throwable throwable) {
             CustomEndPlatformPositionHelper.reportCompatibilityIssue(throwable);
+            return original;
         }
     }
 
@@ -113,6 +60,9 @@ public abstract class EndPortalBlockCustomEndPlatformPositionMixin {
     }
 
     private static boolean carpetIceAddition$isPlatformAreaInBounds(ServerLevel world, BlockPos platformCenter) {
-        return world.isInWorldBounds(platformCenter.below()) && world.isInWorldBounds(platformCenter.above(2));
+        // 先检查中心点本身以防极端坐标在 offset 时发生 int 溢出，再覆盖 5×4×5 平台区域对角点
+        return world.isInWorldBounds(platformCenter)
+                && world.isInWorldBounds(platformCenter.offset(-2, -1, -2))
+                && world.isInWorldBounds(platformCenter.offset(2, 2, 2));
     }
 }
