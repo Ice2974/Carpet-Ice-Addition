@@ -247,6 +247,8 @@
   "carpet.rule.nameTagDuplicateNamingFix.desc": "当命名牌上的名称与实体当前自定义名称相同时，阻止重复命名，避免浪费命名牌",
   "carpet.rule.enchantedGoldenAppleEffectRollback.name": "附魔金苹果效果回调",
   "carpet.rule.enchantedGoldenAppleEffectRollback.desc": "使附魔金苹果的食用效果恢复至 Java 版 1.8：获得 30 秒生命恢复 V、2 分钟伤害吸收 I、5 分钟抗性提升 I和5分钟抗火 I",
+  "carpet.rule.endPortalMomentumPreservation.name": "末地传送门动量保留",
+  "carpet.rule.endPortalMomentumPreservation.desc": "使非玩家实体通过末地传送门时保留原有的动量大小和方向",
   "carpet.rule.bedrockImpalingPort.name": "基岩版穿刺移植",
   "carpet.rule.bedrockImpalingPort.desc": "使穿刺附魔像基岩版一样，对处于水中或雨中的任意目标造成额外伤害",
   "carpet.rule.betterTridentDespawnCondition.name": "更好的三叉戟消失条件",
