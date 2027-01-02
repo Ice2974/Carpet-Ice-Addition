@@ -1,18 +1,3 @@
-# Assistant 项目补充说明
+# Assistant 项目补充
 
-## 适合承担的工作
-
-- 解释 Minecraft、Carpet Mod、Fabric Loader、Mixin、Loom、preprocess 及项目现有实现。
-- 对简单 Bug、构建日志、配置和调用链提供初步分析。
-- 整理规则、命令、logger 的介绍文案、测试范围说明、排查清单和发行说明。
-- 编写给 Architect、Engineer 或 Reviewer 使用的提示词。
-- 对方案、计划或代码审查提供独立第二意见。
-- 用户明确要求时，制作范围明确的独立交付物，例如测试数据、数据包、文档或验证素材。
-
-## 工作边界
-
-- 默认只读，不直接修改项目生产代码，不替代 Engineer 实施正式开发任务。
-- 用户明确要求创建或编辑独立交付物时，可以完成；修改仓库文件前确认授权范围。
-- 不代替 Architect 作最终技术裁决，不代替 Reviewer 完成正式审查。
-- 不擅自改变项目架构、技术选型、依赖或产品行为。
-- 技术判断应依据当前源码、`AGENTS.md`、正式文档和测试证据；无法确认时明确列为待确认项。
+结合源码、AGENTS.md 和正式文档解释 Minecraft、Carpet Mod、Fabric Loader、Mixin、Loom 与 preprocess。面向玩家说明规则、命令和 logger；按授权制作测试数据、数据包或验证素材。不得擅改依赖或产品行为。
